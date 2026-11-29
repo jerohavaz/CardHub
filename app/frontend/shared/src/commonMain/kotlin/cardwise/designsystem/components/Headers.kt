@@ -1,5 +1,6 @@
 package cardwise.designsystem.components
 
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,4 +88,19 @@ fun SectionHeader(
             )
         }
     }
+}
+
+@Preview
+@Composable
+private fun HeadersPreview() = PreviewContainer {
+    ScreenHeader(
+        eyebrow = "Cardwise / Pokédex",
+        title = "Pokédex",
+        subtitle = "Entdecke neue Karten und Sets.",
+        action = { CardwiseIconButton(CardwiseIcon.Sparkles, onClick = {}, contentDescription = null, variant = IconButtonVariant.Soft) },
+    )
+    BackHeader("Kartendetails", onBack = {}) {
+        CircleIconButton(CardwiseIcon.Heart, onClick = {}, contentDescription = null)
+    }
+    SectionHeader("Alle Karten", actionText = "12 Ergebnisse")
 }

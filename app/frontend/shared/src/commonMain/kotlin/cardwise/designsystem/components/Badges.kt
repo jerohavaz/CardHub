@@ -1,5 +1,8 @@
 package cardwise.designsystem.components
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -62,4 +65,15 @@ fun RarityTag(
             .background(container, CardwiseTheme.shapes.xs)
             .padding(horizontal = 6.dp, vertical = 4.dp),
     )
+}
+
+@Preview
+@Composable
+private fun BadgesPreview() = PreviewContainer {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        BadgeTone.entries.forEach { CardwiseBadge(it.name, tone = it) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Rarity.entries.forEach { RarityTag(it) }
+    }
 }

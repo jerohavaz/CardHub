@@ -1,5 +1,6 @@
 package cardwise.designsystem.components
 
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -200,5 +201,17 @@ fun CardwiseSwitch(
                 .shadow(1.dp, CircleShape)
                 .background(colors.surface, CircleShape),
         )
+    }
+}
+
+@Preview
+@Composable
+private fun SelectionPreview() = PreviewContainer {
+    ChipRow(listOf("✦ Alle", "Licht", "Wasser", "Natur", "Feuer"), selectedIndex = 0, onSelect = {}, contentPadding = PaddingValues(0.dp))
+    SegmentedControl(listOf("Überblick", "Markt", "Varianten"), selectedIndex = 1, onSelect = {})
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Stepper(value = 2, onValueChange = {})
+        CardwiseSwitch(checked = true, onCheckedChange = {})
+        CardwiseSwitch(checked = false, onCheckedChange = {})
     }
 }

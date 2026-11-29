@@ -1,5 +1,6 @@
 package cardwise.designsystem.components
 
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -100,4 +101,16 @@ fun PricePanel(
             axisLabels.forEach { Text(it, style = CardwiseTheme.typography.badge.copy(fontWeight = null), color = colors.muted) }
         }
     }
+}
+
+@Preview
+@Composable
+private fun PricePanelPreview() = PreviewContainer {
+    PricePanel(
+        label = "Demo-Marktwert",
+        price = "14,80 €",
+        trend = "+3,4% / 30T",
+        points = listOf(12.1, 12.7, 12.4, 13.3, 14.1, 13.8, 14.8),
+        axisLabels = listOf("MAI", "JUN", "JUL", "AUG", "SEP", "OKT"),
+    )
 }

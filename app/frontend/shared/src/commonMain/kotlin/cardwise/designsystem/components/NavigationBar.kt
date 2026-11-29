@@ -1,5 +1,6 @@
 package cardwise.designsystem.components
 
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,4 +87,11 @@ private fun NavItem(tab: MainTab, selected: Boolean, onClick: () -> Unit, modifi
         IconImage(tab.icon, tint = content, size = 20.dp)
         Text(tab.label, style = CardwiseTheme.typography.badge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = content)
     }
+}
+
+@Preview
+@Composable
+private fun NavigationBarPreview() = PreviewContainer {
+    MainNavigationBar(selected = MainTab.Pokedex, onSelect = {})
+    MainNavigationBar(selected = MainTab.Profile, onSelect = {})
 }

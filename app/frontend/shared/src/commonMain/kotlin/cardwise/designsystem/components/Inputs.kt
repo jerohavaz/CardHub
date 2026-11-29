@@ -1,5 +1,6 @@
 package cardwise.designsystem.components
 
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -134,4 +135,13 @@ fun CardwiseTextField(
             visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
         )
     }
+}
+
+@Preview
+@Composable
+private fun InputsPreview() = PreviewContainer {
+    SearchField("", onValueChange = {}, placeholder = "Name, Set oder Nummer", onFilterClick = {})
+    SearchField("Auralith", onValueChange = {}, placeholder = "Name, Set oder Nummer")
+    CardwiseTextField("alex@cardwise.app", onValueChange = {}, label = "E-Mail-Adresse")
+    CardwiseTextField("", onValueChange = {}, label = "Passwort", placeholder = "Mindestens 6 Zeichen", isPassword = true)
 }

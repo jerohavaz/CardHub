@@ -1,5 +1,6 @@
 package cardwise.designsystem.components
 
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -223,4 +224,24 @@ fun HeroBanner(
             Box(Modifier.rotate(11f)) { artwork() }
         }
     }
+}
+
+@Preview
+@Composable
+private fun CardsPreview() = PreviewContainer {
+    HeroBanner(
+        eyebrow = "Neue Kollektion",
+        title = "Entdecke das\nLumen-Set.",
+        text = "Ein Universum aus Farben, Licht und Formen.",
+        buttonText = "Set ansehen →",
+        onButtonClick = {},
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        CardTile("Auralith", "LV-001 · Lumen", "14,80 €", Rarity.Legendary, onClick = {}, onAdd = {}, modifier = Modifier.weight(1f))
+        CardTile(
+            "Embera", "FR-011 · Feralis", "8,90 €", Rarity.Rare, onClick = {}, onAdd = {}, modifier = Modifier.weight(1f),
+            artwork = { CardArtwork(Modifier.height(TileArtworkHeight), placeholderColors = ArtworkPalettes.Feuer) },
+        )
+    }
+    CollectionItemRow("Auralith", "LV-001 · Legendär", "14,80 €", quantity = 2, onQuantityChange = {}, onRemove = {}, onClick = {})
 }

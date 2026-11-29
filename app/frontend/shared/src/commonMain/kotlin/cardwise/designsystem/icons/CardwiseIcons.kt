@@ -1,5 +1,11 @@
 package cardwise.designsystem.icons
 
+import cardwise.designsystem.theme.CardwiseTheme
+import cardwise.designsystem.components.PreviewContainer
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -64,4 +70,13 @@ fun IconImage(
         tint = tint,
         modifier = modifier.size(size),
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Preview
+@Composable
+private fun IconsPreview() = PreviewContainer {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        CardwiseIcon.entries.forEach { IconImage(it, tint = CardwiseTheme.colors.blue, size = 22.dp, contentDescription = it.name) }
+    }
 }

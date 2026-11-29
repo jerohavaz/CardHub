@@ -1,5 +1,7 @@
 package cardwise.designsystem.components
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -171,3 +173,19 @@ fun AddButton(
 )
 
 internal val ShadowColor = Color(0x14233655)
+
+@Preview
+@Composable
+private fun ButtonsPreview() = PreviewContainer {
+    ButtonVariant.entries.forEach { variant ->
+        CardwiseButton(variant.name, onClick = {}, variant = variant, icon = CardwiseIcon.Plus, modifier = Modifier.fillMaxWidth())
+    }
+    CardwiseButton("Disabled", onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth())
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PillButton("Set ansehen →", onClick = {})
+        CardwiseIconButton(CardwiseIcon.Search, onClick = {}, contentDescription = null)
+        CardwiseIconButton(CardwiseIcon.Sparkles, onClick = {}, contentDescription = null, variant = IconButtonVariant.Soft)
+        CircleIconButton(CardwiseIcon.ChevronLeft, onClick = {}, contentDescription = null)
+        AddButton(onClick = {}, contentDescription = null)
+    }
+}

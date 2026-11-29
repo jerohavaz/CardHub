@@ -1,5 +1,6 @@
 package cardwise.designsystem.components
 
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -273,4 +274,27 @@ fun BoxScope.StickyActionBar(
     ) {
         content()
     }
+}
+
+@Preview
+@Composable
+private fun SurfacesPreview() = PreviewContainer {
+    StatsRow(listOf("14" to "Karten", "7" to "Unikate", "3" to "Freunde"))
+    InfoBanner("Demo-Marktpreise: Die Werte sind illustrative Beispieldaten.")
+    Panel {
+        ValueRow("Letzter beobachteter Preis", "14,80 €", subtitle = "Simulierter Richtwert")
+    }
+    Panel {
+        PersonRow(
+            name = "Mira Chen",
+            subtitle = "@miracollects · Jetzt online",
+            avatar = { Avatar("MC", online = true) },
+            trailing = { CardwiseBadge("Eingang", tone = BadgeTone.Warning) },
+        )
+    }
+    SettingsGroup {
+        SettingsRow("Profil bearbeiten", CardwiseIcon.Pencil, onClick = {})
+        SettingsRow("Benachrichtigungen", CardwiseIcon.Sparkles, trailing = { CardwiseSwitch(true, {}) })
+    }
+    EmptyState(CardwiseIcon.Search, "Keine Karten gefunden", "Passe deine Suche oder die Filter an.")
 }
