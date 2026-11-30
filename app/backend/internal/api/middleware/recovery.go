@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"errors"
 	"net/http"
 	"runtime/debug"
 
@@ -13,8 +14,9 @@ func Recover(logger *zap.Logger) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			defer func() {
 				if v := recover(); v != nil {
-					if v == http.ErrAbortHandler {
-						panic(v)
+					if err, ok := v.(error); ok && errors.Is(err, http.ErrAbortHandler) {
+						// Preserve net/http's special handling of the abort sentinel.
+						panic(http.ErrAbortHandler)
 					}
 					logger.Error("HTTP handler panic", zap.ByteString("panic_stack", debug.Stack()))
 					http.Error(w, "internal server error", http.StatusInternalServerError)

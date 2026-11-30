@@ -58,8 +58,11 @@ func EnsurePrivateKey(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	defer os.Remove(f.Name())
-	defer f.Close()
+	// Best-effort cleanup on every exit. The successful write path checks Close below.
+	defer func() {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+	}()
 	if err := f.Chmod(0o600); err != nil {
 		return false, err
 	}
@@ -84,7 +87,8 @@ func EnsurePrivateKey(path string) (bool, error) {
 	if err != nil {
 		return true, err
 	}
-	defer d.Close()
+	// Sync below checks persistence; closing this read-only directory is cleanup.
+	defer func() { _ = d.Close() }()
 	if err := d.Sync(); err != nil {
 		return true, err
 	}

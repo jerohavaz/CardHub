@@ -16,7 +16,11 @@ func TestMigrationsIdempotent(t *testing.T) {
 	defer cancel()
 	cfg := pool.Config()
 	db := stdlib.OpenDB(*cfg.ConnConfig)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("close migration database: %v", err)
+		}
+	}()
 	if err := migrations.Up(ctx, db); err != nil {
 		t.Fatal(err)
 	}

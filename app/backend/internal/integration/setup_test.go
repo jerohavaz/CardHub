@@ -74,7 +74,11 @@ func integrationPool(t *testing.T) *pgxpool.Pool {
 	t.Cleanup(pool.Close)
 	// Apply the actual embedded migrations in this isolated schema.
 	migrationDB := stdlib.OpenDB(*cfg.ConnConfig)
-	defer migrationDB.Close()
+	defer func() {
+		if err := migrationDB.Close(); err != nil {
+			t.Errorf("close migration database: %v", err)
+		}
+	}()
 	if err := migrations.Up(ctx, migrationDB); err != nil {
 		t.Fatalf("embedded migrations: %v", err)
 	}

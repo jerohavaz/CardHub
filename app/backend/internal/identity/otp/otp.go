@@ -19,7 +19,8 @@ func Generate() (string, error) {
 
 func MAC(secret []byte, challengeID, purpose, code string) []byte {
 	h := hmac.New(sha256.New, secret)
-	fmt.Fprintf(h, "cardwise:otp:v1\x00%s\x00%s\x00%s", challengeID, purpose, code)
+	// hash.Hash.Write never returns an error.
+	_, _ = fmt.Fprintf(h, "cardwise:otp:v1\x00%s\x00%s\x00%s", challengeID, purpose, code)
 	return h.Sum(nil)
 }
 

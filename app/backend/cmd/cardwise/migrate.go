@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"cardhub/backend/internal/config"
@@ -12,7 +13,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-func runMigrate(ctx context.Context) error {
+func runMigrate(ctx context.Context) (retErr error) {
 	env, err := config.LoadAppEnv()
 	if err != nil {
 		return err
@@ -33,7 +34,11 @@ func runMigrate(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("open migration database: %w", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("close migration database: %w", err))
+		}
+	}()
 
 	if err := db.PingContext(ctx); err != nil {
 		return fmt.Errorf("connect migration database: %w", err)
