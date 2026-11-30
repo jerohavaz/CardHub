@@ -1,50 +1,39 @@
-.PHONY: generate lint fmt fmt-check deps test up down migrate logs clean
-
-MODULES := foundation protocol service-example gateway identity
+SQLC_VERSION := v1.31.1
+.PHONY: generate tidy fmt fmt-check test test-integration test-race vet build up down logs
 
 generate:
-	cd protocol && buf generate
+	go run github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VERSION) generate
 
-lint:
-	cd protocol && buf lint
+tidy:
+	go mod tidy
 
 fmt:
-	@set -e; for mod in $(MODULES); do \
-		echo "==> $$mod"; \
-		(cd $$mod && go fmt ./...); \
-	done
+	gofmt -w cmd internal migrations
 
 fmt-check:
-	@set -e; \
-	unformatted=$$(find $(MODULES) -type f -name '*.go' -exec gofmt -l {} +); \
-	if [ -n "$$unformatted" ]; then \
-		printf 'Unformatted Go files:\n%s\n' "$$unformatted"; \
-		exit 1; \
-	fi
-
-deps:
-	@set -e; for mod in $(MODULES); do \
-		echo "==> $$mod"; \
-		(cd $$mod && go mod tidy); \
-	done
+	@test -z "$$(gofmt -l cmd internal migrations)" || (gofmt -l cmd internal migrations; exit 1)
 
 test:
-	@set -e; for mod in $(MODULES); do \
-		echo "==> $$mod"; \
-		(cd $$mod && go test ./...); \
-	done
+	TEST_DATABASE_URL= go test ./...
+
+test-integration:
+	@test -n "$$TEST_DATABASE_URL" || (echo 'TEST_DATABASE_URL must point to a disposable PostgreSQL database' >&2; exit 1)
+	go test -count=1 ./internal/integration
+
+test-race:
+	go test -race -count=1 ./...
+
+vet:
+	go vet ./...
+
+build:
+	go build -trimpath -o bin/cardwise ./cmd/cardwise
 
 up:
 	docker compose up --build -d
-
-migrate:
-	docker compose run --build --rm migrate
 
 down:
 	docker compose down
 
 logs:
-	docker compose logs -f gateway service-example migrate
-
-clean:
-	docker compose down -v
+	docker compose logs -f backend
