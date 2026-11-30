@@ -1,73 +1,36 @@
-# CardHub Backend
+# Cardwise backend
 
-Go microservices backend using HTTP/JSON, gRPC, PostgreSQL, and Docker Compose.
+A modular Go monolith using Chi, Huma, PostgreSQL, pgx, sqlc, Goose and Zap.
 
-## Stack
+## Commands
 
-- **Go** — backend services
-- **Chi + Huma** — HTTP gateway and OpenAPI
-- **gRPC + Protobuf** — internal communication
-- **PostgreSQL + Goose** — database and migrations
-- **JWT + Argon2id** — authentication
-
-## Getting Started
-
-Requires Docker and Docker Compose. Native development requires Go 1.27+.
-
-From `app/backend/`:
-
-```bash
-cp .env.example .env
-make up
-```
-
-API: `http://localhost:8080`
-
-Swagger UI: `http://localhost:8080/docs`
-
-## Services
-
-| Directory | Purpose |
-|---|---|
-| `gateway/` | HTTP API, authentication middleware, gRPC clients |
-| `identity/` | User accounts, login, JWTs, refresh sessions |
-| `service-example/` | Example gRPC service |
-| `protocol/` | Protobuf definitions and generated code |
-| `foundation/` | Shared logging, configuration, database and gRPC utilities |
-| `migrations/` | Service-specific SQL migrations |
-
-## Authentication
-
-| Method | Endpoint | Access |
-|---|---|---|
-| POST | `/v1/auth/register` | Public |
-| POST | `/v1/auth/login` | Public |
-| POST | `/v1/auth/refresh` | Public |
-| POST | `/v1/auth/logout` | Public |
-| GET | `/v1/users/me` | Bearer JWT |
-
-Other application endpoints require a valid access token.
+- `cardwise serve`: validate configuration and start the HTTP API.
+- `cardwise migrate`: apply embedded Goose migrations.
+- `cardwise init`: create or validate the persistent Ed25519 signing key.
 
 ## Development
 
-Run commands from `app/backend/`:
+Copy `.env.example` to `.env` and set your credentials and a random 32-byte OTP secret (`openssl rand -hex 32`). Development simulates emails in logs; production uses SMTP. Do not expose development logs publicly.
 
-```bash
-make up          # Build and start services
-make down        # Stop services
-make logs        # View logs
-make test        # Run tests
-make migrate     # Apply database migrations
-make generate    # Generate gRPC code
-make lint        # Lint protobuf definitions
-make fmt         # Format Go code
-```
+Run `make up` with Docker Compose 5.3.0 or later. Provisioning uses `pre_start`, and the application mounts its signing key read-only. Traefik is managed externally. The default published port is loopback-only; keep the backend inaccessible from the public internet except through the configured reverse proxy. Configure IP rate limits and request-body limits there.
 
-Configuration is managed through `.env` and `compose.yaml`.
+The committed sqlc output is used directly by builds. Run `make generate` after changing query or schema definitions, and `make tidy` when dependencies change. CI checks generated output for drift. `make build`, `make fmt-check`, `make vet` and `make test` are independent commands. Set `TEST_DATABASE_URL` to a disposable PostgreSQL database for `make test-integration` or `make test-race`. Integration tests create and drop isolated schemas.
 
-**Note:** `make clean` deletes Docker volumes, including local database data and JWT keys.
+## Organization
 
-## Documentation
+- `cmd/cardwise`: lifecycle and dependency wiring.
+- `internal/api`: HTTP router, middleware, server and shared response errors.
+- `internal/identity`: authentication, onboarding, sessions, email changes, mailer and persistence.
+- `internal/example`: small reference domain using generated queries directly.
+- `internal/database`: connection pool, transaction helper, queries and committed sqlc output.
+- `internal/integration`: real database and HTTP tests, with captured email and targeted failure injection.
+- `internal/token`, `internal/config`, `internal/logging`: shared infrastructure.
+- `migrations`: embedded Goose SQL and sqlc schema inputs.
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Adding a Service](docs/ADDING_A_SERVICE.md)
+Identity enforces per-email issuance and failure limits plus a global limit of 120 OTP challenges per rolling hour. The latter counts challenge records (including failed sends), using a transaction advisory lock; it is an application-level admission limit, not a provider quota or a limit on notification emails. Its two SQL statements are kept in the persistence adapter. Existing access tokens remain valid until expiry after session revocation.
+
+## Verification
+
+The supplied generated SQL code and dependency checksums are retained. The unused generated query interface has been removed and the generator option disabled. The packaging environment cannot execute Go 1.27 or download dependencies; full compilation, sqlc regeneration and PostgreSQL integration tests must be confirmed by CI. No private `.env` is included.
+
+Local checks passed: configuration, OTP, private-key provisioning and email rendering tests with the race detector; Go formatting; YAML parsing; local package dependency graph; and preservation of existing migrations, SQL definitions and route paths. The global challenge cap can be exhausted by distributed abuse, denying legitimate sign-ins until capacity returns; configure appropriate edge limits and monitor usage. Notification emails are not counted in the cap.
