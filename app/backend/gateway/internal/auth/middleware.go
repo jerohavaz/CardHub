@@ -19,6 +19,9 @@ func Middleware(verifier *Verifier) func(http.Handler) http.Handler {
 			w http.ResponseWriter,
 			r *http.Request,
 		) {
+			if strings.HasPrefix(r.URL.Path, "/v1/auth/") || strings.HasPrefix(r.URL.Path, "/v1/users/me") {
+				w.Header().Set("Cache-Control", "no-store")
+			}
 			if isPublic(r) {
 				next.ServeHTTP(w, r)
 				return
@@ -75,8 +78,8 @@ func isPublic(r *http.Request) bool {
 
 	if r.Method == http.MethodPost {
 		switch path {
-		case "/v1/auth/register",
-			"/v1/auth/login",
+		case "/v1/auth/challenge",
+			"/v1/auth/verify",
 			"/v1/auth/refresh",
 			"/v1/auth/logout":
 			return true

@@ -1,4 +1,3 @@
-
 -- +goose Up
 
 CREATE TABLE refresh_sessions (
@@ -21,7 +20,9 @@ CREATE TABLE refresh_sessions (
 CREATE INDEX refresh_sessions_user_id_idx
     ON refresh_sessions (user_id);
 
+CREATE INDEX refresh_sessions_expires_at_idx
+    ON refresh_sessions (expires_at);
 
 -- +goose Down
 
-DROP TABLE IF EXISTS refresh_sessions;
+DROP TABLE refresh_sessions;

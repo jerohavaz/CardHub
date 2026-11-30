@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -20,27 +21,33 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatal(err)
+		return fmt.Errorf("load configuration: %w", err)
 	}
 
-	logger, err := logging.New(cfg.AppEnv == "development")
+	logger, err := logging.New(cfg.AppEnv.IsDevelopment())
 	if err != nil {
-		log.Fatal(err)
+		return fmt.Errorf("initialize logger: %w", err)
 	}
-	defer logger.Sync()
+	defer func() { _ = logger.Sync() }()
 
 	// gRPC clients.
 	rpc, conn, err := client.DialExample(cfg.ExampleGRPCAddr)
 	if err != nil {
-		logger.Fatal("dial example gRPC", zap.Error(err))
+		return fmt.Errorf("dial example gRPC: %w", err)
 	}
 	defer conn.Close()
 
 	identityRPC, identityConn, err := client.DialIdentity(cfg.IdentityGRPCAddr)
 	if err != nil {
-		logger.Fatal("dial identity gRPC", zap.Error(err))
+		return fmt.Errorf("dial identity gRPC: %w", err)
 	}
 	defer identityConn.Close()
 
@@ -51,7 +58,7 @@ func main() {
 		cfg.JWTAudience,
 	)
 	if err != nil {
-		logger.Fatal("load JWT public key", zap.Error(err))
+		return fmt.Errorf("load JWT public key: %w", err)
 	}
 
 	// HTTP server.
@@ -62,8 +69,13 @@ func main() {
 			identityRPC,
 			verifier,
 			logger,
+			cfg.TrustedProxies...,
 		),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      35 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    32 << 10,
 	}
 
 	// Graceful shutdown.
@@ -84,18 +96,20 @@ func main() {
 	select {
 	case err := <-done:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			logger.Fatal("serve http", zap.Error(err))
+			return fmt.Errorf("serve HTTP: %w", err)
 		}
 
 	case <-ctx.Done():
 		shutCtx, cancel := context.WithTimeout(
 			context.Background(),
-			10*time.Second,
+			25*time.Second,
 		)
 		defer cancel()
 
 		if err := server.Shutdown(shutCtx); err != nil {
-			logger.Error("shutdown http", zap.Error(err))
+			_ = server.Close()
+			return fmt.Errorf("shutdown HTTP: %w", err)
 		}
 	}
+	return nil
 }

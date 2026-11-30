@@ -80,7 +80,7 @@ func (c fakeIdentityClient) GetMe(
 	return &identityv1.GetMeResponse{
 		UserId:   testUserID,
 		Email:    "test@example.com",
-		Username: "testuser",
+		Username: stringPtr("testuser"),
 	}, nil
 }
 
@@ -382,3 +382,5 @@ func TestGatewayGetMe(t *testing.T) {
 		)
 	}
 }
+
+func stringPtr(s string) *string { return &s }

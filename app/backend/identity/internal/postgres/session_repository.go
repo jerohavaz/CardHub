@@ -9,15 +9,14 @@ import (
 	"cardhub/backend/identity/internal/service"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type SessionRepository struct {
-	pool *pgxpool.Pool
+	db DBTX
 }
 
-func NewSessionRepository(pool *pgxpool.Pool) *SessionRepository {
-	return &SessionRepository{pool: pool}
+func NewSessionRepository(db DBTX) *SessionRepository {
+	return &SessionRepository{db: db}
 }
 
 func (r *SessionRepository) CreateSession(
@@ -25,7 +24,7 @@ func (r *SessionRepository) CreateSession(
 	userID, tokenHash string,
 	expiresAt time.Time,
 ) error {
-	result, err := r.pool.Exec(ctx, `
+	result, err := r.db.Exec(ctx, `
 		INSERT INTO refresh_sessions (
 			user_id, token_hash, expires_at
 		)
@@ -53,7 +52,7 @@ func (r *SessionRepository) RotateSession(
 ) (string, error) {
 	var userID string
 
-	err := r.pool.QueryRow(ctx, `
+	err := r.db.QueryRow(ctx, `
 		UPDATE refresh_sessions AS s
 		SET token_hash = $2,
 		    expires_at = $3
@@ -81,7 +80,7 @@ func (r *SessionRepository) RevokeSession(
 	ctx context.Context,
 	tokenHash string,
 ) error {
-	_, err := r.pool.Exec(ctx, `
+	_, err := r.db.Exec(ctx, `
         UPDATE refresh_sessions
         SET revoked_at = NOW()
         WHERE token_hash = $1
@@ -94,3 +93,13 @@ func (r *SessionRepository) RevokeSession(
 
 	return nil
 }
+
+func (r *SessionRepository) RevokeAllSessions(ctx context.Context, userID string) error {
+	_, err := r.db.Exec(ctx, `UPDATE refresh_sessions SET revoked_at = NOW() WHERE user_id = $1::uuid AND revoked_at IS NULL`, userID)
+	if err != nil {
+		return fmt.Errorf("revoke all refresh sessions: %w", err)
+	}
+	return nil
+}
+
+var _ service.SessionRepository = (*SessionRepository)(nil)

@@ -28,13 +28,13 @@ type getInput struct {
 }
 
 func registerExample(h huma.API, client examplev1.ExampleServiceClient, logger *zap.Logger) {
-	huma.Register(h, huma.Operation{
+	huma.Register(h, requireAuth(huma.Operation{
 		OperationID:   "create-example",
 		Method:        http.MethodPost,
 		Path:          "/v1/examples",
 		DefaultStatus: http.StatusCreated,
 		Summary:       "Create an example",
-	}, func(ctx context.Context, in *createInput) (*exampleOutput, error) {
+	}), func(ctx context.Context, in *createInput) (*exampleOutput, error) {
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
 
@@ -46,12 +46,12 @@ func registerExample(h huma.API, client examplev1.ExampleServiceClient, logger *
 		return &exampleOutput{Body: exampleBody{ID: out.GetId(), Name: out.GetName()}}, nil
 	})
 
-	huma.Register(h, huma.Operation{
+	huma.Register(h, requireAuth(huma.Operation{
 		OperationID: "get-example",
 		Method:      http.MethodGet,
 		Path:        "/v1/examples/{id}",
 		Summary:     "Get an example by UUID",
-	}, func(ctx context.Context, in *getInput) (*exampleOutput, error) {
+	}), func(ctx context.Context, in *getInput) (*exampleOutput, error) {
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
 

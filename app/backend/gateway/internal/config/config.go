@@ -2,13 +2,16 @@ package config
 
 import (
 	"errors"
+	"fmt"
+	"net/netip"
 	"strings"
 
 	"cardhub/backend/foundation/config"
 )
 
 type Config struct {
-	AppEnv string
+	AppEnv         config.AppEnv
+	TrustedProxies []netip.Prefix
 
 	HTTPAddr         string
 	ExampleGRPCAddr  string
@@ -20,8 +23,12 @@ type Config struct {
 }
 
 func Load() (Config, error) {
+	appEnv, err := config.LoadAppEnv()
+	if err != nil {
+		return Config{}, err
+	}
 	cfg := Config{
-		AppEnv: config.Env("APP_ENV", "development"),
+		AppEnv: appEnv,
 
 		HTTPAddr:         config.Env("HTTP_ADDR", ":8080"),
 		ExampleGRPCAddr:  config.Env("EXAMPLE_GRPC_ADDR", "localhost:9000"),
@@ -37,5 +44,14 @@ func Load() (Config, error) {
 		return Config{}, errors.New("JWT issuer and audience must not be empty")
 	}
 
+	if raw := strings.TrimSpace(config.Env("TRUSTED_PROXY_CIDRS", "")); raw != "" {
+		for _, value := range strings.Split(raw, ",") {
+			prefix, err := netip.ParsePrefix(strings.TrimSpace(value))
+			if err != nil || prefix.Bits() == 0 {
+				return Config{}, fmt.Errorf("invalid TRUSTED_PROXY_CIDRS entry %q", value)
+			}
+			cfg.TrustedProxies = append(cfg.TrustedProxies, prefix.Masked())
+		}
+	}
 	return cfg, nil
 }

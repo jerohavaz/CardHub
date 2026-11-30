@@ -21,30 +21,27 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Registration
-type RegisterRequest struct {
+type RequestAuthChallengeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Email         string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
-	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
-	Password      string                 `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *RegisterRequest) Reset() {
-	*x = RegisterRequest{}
+func (x *RequestAuthChallengeRequest) Reset() {
+	*x = RequestAuthChallengeRequest{}
 	mi := &file_proto_example_v1_identity_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *RegisterRequest) String() string {
+func (x *RequestAuthChallengeRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*RegisterRequest) ProtoMessage() {}
+func (*RequestAuthChallengeRequest) ProtoMessage() {}
 
-func (x *RegisterRequest) ProtoReflect() protoreflect.Message {
+func (x *RequestAuthChallengeRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_proto_example_v1_identity_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -56,53 +53,41 @@ func (x *RegisterRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use RegisterRequest.ProtoReflect.Descriptor instead.
-func (*RegisterRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use RequestAuthChallengeRequest.ProtoReflect.Descriptor instead.
+func (*RequestAuthChallengeRequest) Descriptor() ([]byte, []int) {
 	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *RegisterRequest) GetEmail() string {
+func (x *RequestAuthChallengeRequest) GetEmail() string {
 	if x != nil {
 		return x.Email
 	}
 	return ""
 }
 
-func (x *RegisterRequest) GetUsername() string {
-	if x != nil {
-		return x.Username
-	}
-	return ""
-}
-
-func (x *RegisterRequest) GetPassword() string {
-	if x != nil {
-		return x.Password
-	}
-	return ""
-}
-
-type RegisterResponse struct {
+type RequestAuthChallengeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	ChallengeId   string                 `protobuf:"bytes,1,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	ExpiresIn     int32                  `protobuf:"varint,2,opt,name=expires_in,json=expiresIn,proto3" json:"expires_in,omitempty"`
+	ResendAfter   int32                  `protobuf:"varint,3,opt,name=resend_after,json=resendAfter,proto3" json:"resend_after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *RegisterResponse) Reset() {
-	*x = RegisterResponse{}
+func (x *RequestAuthChallengeResponse) Reset() {
+	*x = RequestAuthChallengeResponse{}
 	mi := &file_proto_example_v1_identity_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *RegisterResponse) String() string {
+func (x *RequestAuthChallengeResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*RegisterResponse) ProtoMessage() {}
+func (*RequestAuthChallengeResponse) ProtoMessage() {}
 
-func (x *RegisterResponse) ProtoReflect() protoreflect.Message {
+func (x *RequestAuthChallengeResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_proto_example_v1_identity_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -114,41 +99,54 @@ func (x *RegisterResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use RegisterResponse.ProtoReflect.Descriptor instead.
-func (*RegisterResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use RequestAuthChallengeResponse.ProtoReflect.Descriptor instead.
+func (*RequestAuthChallengeResponse) Descriptor() ([]byte, []int) {
 	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *RegisterResponse) GetUserId() string {
+func (x *RequestAuthChallengeResponse) GetChallengeId() string {
 	if x != nil {
-		return x.UserId
+		return x.ChallengeId
 	}
 	return ""
 }
 
-// Login
-type LoginRequest struct {
+func (x *RequestAuthChallengeResponse) GetExpiresIn() int32 {
+	if x != nil {
+		return x.ExpiresIn
+	}
+	return 0
+}
+
+func (x *RequestAuthChallengeResponse) GetResendAfter() int32 {
+	if x != nil {
+		return x.ResendAfter
+	}
+	return 0
+}
+
+type VerifyAuthChallengeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Email         string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
-	Password      string                 `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	ChallengeId   string                 `protobuf:"bytes,1,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	Code          string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *LoginRequest) Reset() {
-	*x = LoginRequest{}
+func (x *VerifyAuthChallengeRequest) Reset() {
+	*x = VerifyAuthChallengeRequest{}
 	mi := &file_proto_example_v1_identity_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *LoginRequest) String() string {
+func (x *VerifyAuthChallengeRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*LoginRequest) ProtoMessage() {}
+func (*VerifyAuthChallengeRequest) ProtoMessage() {}
 
-func (x *LoginRequest) ProtoReflect() protoreflect.Message {
+func (x *VerifyAuthChallengeRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_proto_example_v1_identity_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -160,47 +158,48 @@ func (x *LoginRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use LoginRequest.ProtoReflect.Descriptor instead.
-func (*LoginRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use VerifyAuthChallengeRequest.ProtoReflect.Descriptor instead.
+func (*VerifyAuthChallengeRequest) Descriptor() ([]byte, []int) {
 	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *LoginRequest) GetEmail() string {
+func (x *VerifyAuthChallengeRequest) GetChallengeId() string {
 	if x != nil {
-		return x.Email
+		return x.ChallengeId
 	}
 	return ""
 }
 
-func (x *LoginRequest) GetPassword() string {
+func (x *VerifyAuthChallengeRequest) GetCode() string {
 	if x != nil {
-		return x.Password
+		return x.Code
 	}
 	return ""
 }
 
-type LoginResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccessToken   string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
-	RefreshToken  string                 `protobuf:"bytes,2,opt,name=refresh_token,json=refreshToken,proto3" json:"refresh_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+type VerifyAuthChallengeResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	AccessToken        string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	RefreshToken       string                 `protobuf:"bytes,2,opt,name=refresh_token,json=refreshToken,proto3" json:"refresh_token,omitempty"`
+	OnboardingRequired bool                   `protobuf:"varint,3,opt,name=onboarding_required,json=onboardingRequired,proto3" json:"onboarding_required,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
-func (x *LoginResponse) Reset() {
-	*x = LoginResponse{}
+func (x *VerifyAuthChallengeResponse) Reset() {
+	*x = VerifyAuthChallengeResponse{}
 	mi := &file_proto_example_v1_identity_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *LoginResponse) String() string {
+func (x *VerifyAuthChallengeResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*LoginResponse) ProtoMessage() {}
+func (*VerifyAuthChallengeResponse) ProtoMessage() {}
 
-func (x *LoginResponse) ProtoReflect() protoreflect.Message {
+func (x *VerifyAuthChallengeResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_proto_example_v1_identity_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -212,26 +211,32 @@ func (x *LoginResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use LoginResponse.ProtoReflect.Descriptor instead.
-func (*LoginResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use VerifyAuthChallengeResponse.ProtoReflect.Descriptor instead.
+func (*VerifyAuthChallengeResponse) Descriptor() ([]byte, []int) {
 	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *LoginResponse) GetAccessToken() string {
+func (x *VerifyAuthChallengeResponse) GetAccessToken() string {
 	if x != nil {
 		return x.AccessToken
 	}
 	return ""
 }
 
-func (x *LoginResponse) GetRefreshToken() string {
+func (x *VerifyAuthChallengeResponse) GetRefreshToken() string {
 	if x != nil {
 		return x.RefreshToken
 	}
 	return ""
 }
 
-// Refresh session
+func (x *VerifyAuthChallengeResponse) GetOnboardingRequired() bool {
+	if x != nil {
+		return x.OnboardingRequired
+	}
+	return false
+}
+
 type RefreshTokenRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RefreshToken  string                 `protobuf:"bytes,1,opt,name=refresh_token,json=refreshToken,proto3" json:"refresh_token,omitempty"`
@@ -328,7 +333,6 @@ func (x *RefreshTokenResponse) GetRefreshToken() string {
 	return ""
 }
 
-// Logout
 type LogoutRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RefreshToken  string                 `protobuf:"bytes,1,opt,name=refresh_token,json=refreshToken,proto3" json:"refresh_token,omitempty"`
@@ -409,7 +413,78 @@ func (*LogoutResponse) Descriptor() ([]byte, []int) {
 	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{7}
 }
 
-// Current user
+type LogoutAllRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogoutAllRequest) Reset() {
+	*x = LogoutAllRequest{}
+	mi := &file_proto_example_v1_identity_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogoutAllRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogoutAllRequest) ProtoMessage() {}
+
+func (x *LogoutAllRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_example_v1_identity_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogoutAllRequest.ProtoReflect.Descriptor instead.
+func (*LogoutAllRequest) Descriptor() ([]byte, []int) {
+	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{8}
+}
+
+type LogoutAllResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogoutAllResponse) Reset() {
+	*x = LogoutAllResponse{}
+	mi := &file_proto_example_v1_identity_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogoutAllResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogoutAllResponse) ProtoMessage() {}
+
+func (x *LogoutAllResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_example_v1_identity_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogoutAllResponse.ProtoReflect.Descriptor instead.
+func (*LogoutAllResponse) Descriptor() ([]byte, []int) {
+	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{9}
+}
+
 type GetMeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -418,7 +493,7 @@ type GetMeRequest struct {
 
 func (x *GetMeRequest) Reset() {
 	*x = GetMeRequest{}
-	mi := &file_proto_example_v1_identity_proto_msgTypes[8]
+	mi := &file_proto_example_v1_identity_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -430,7 +505,7 @@ func (x *GetMeRequest) String() string {
 func (*GetMeRequest) ProtoMessage() {}
 
 func (x *GetMeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_example_v1_identity_proto_msgTypes[8]
+	mi := &file_proto_example_v1_identity_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -443,21 +518,22 @@ func (x *GetMeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMeRequest.ProtoReflect.Descriptor instead.
 func (*GetMeRequest) Descriptor() ([]byte, []int) {
-	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{8}
+	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{10}
 }
 
 type GetMeResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Email         string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
-	Username      string                 `protobuf:"bytes,3,opt,name=username,proto3" json:"username,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	UserId             string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Email              string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	Username           *string                `protobuf:"bytes,3,opt,name=username,proto3,oneof" json:"username,omitempty"`
+	OnboardingRequired bool                   `protobuf:"varint,4,opt,name=onboarding_required,json=onboardingRequired,proto3" json:"onboarding_required,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetMeResponse) Reset() {
 	*x = GetMeResponse{}
-	mi := &file_proto_example_v1_identity_proto_msgTypes[9]
+	mi := &file_proto_example_v1_identity_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -469,7 +545,7 @@ func (x *GetMeResponse) String() string {
 func (*GetMeResponse) ProtoMessage() {}
 
 func (x *GetMeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_example_v1_identity_proto_msgTypes[9]
+	mi := &file_proto_example_v1_identity_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -482,7 +558,7 @@ func (x *GetMeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMeResponse.ProtoReflect.Descriptor instead.
 func (*GetMeResponse) Descriptor() ([]byte, []int) {
-	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{9}
+	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetMeResponse) GetUserId() string {
@@ -500,29 +576,454 @@ func (x *GetMeResponse) GetEmail() string {
 }
 
 func (x *GetMeResponse) GetUsername() string {
+	if x != nil && x.Username != nil {
+		return *x.Username
+	}
+	return ""
+}
+
+func (x *GetMeResponse) GetOnboardingRequired() bool {
+	if x != nil {
+		return x.OnboardingRequired
+	}
+	return false
+}
+
+type ClaimUsernameRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimUsernameRequest) Reset() {
+	*x = ClaimUsernameRequest{}
+	mi := &file_proto_example_v1_identity_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimUsernameRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimUsernameRequest) ProtoMessage() {}
+
+func (x *ClaimUsernameRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_example_v1_identity_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimUsernameRequest.ProtoReflect.Descriptor instead.
+func (*ClaimUsernameRequest) Descriptor() ([]byte, []int) {
+	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ClaimUsernameRequest) GetUsername() string {
 	if x != nil {
 		return x.Username
 	}
 	return ""
 }
 
+type ClaimUsernameResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimUsernameResponse) Reset() {
+	*x = ClaimUsernameResponse{}
+	mi := &file_proto_example_v1_identity_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimUsernameResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimUsernameResponse) ProtoMessage() {}
+
+func (x *ClaimUsernameResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_example_v1_identity_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimUsernameResponse.ProtoReflect.Descriptor instead.
+func (*ClaimUsernameResponse) Descriptor() ([]byte, []int) {
+	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ClaimUsernameResponse) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+type RequestEmailChangeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NewEmail      string                 `protobuf:"bytes,1,opt,name=new_email,json=newEmail,proto3" json:"new_email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestEmailChangeRequest) Reset() {
+	*x = RequestEmailChangeRequest{}
+	mi := &file_proto_example_v1_identity_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestEmailChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestEmailChangeRequest) ProtoMessage() {}
+
+func (x *RequestEmailChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_example_v1_identity_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestEmailChangeRequest.ProtoReflect.Descriptor instead.
+func (*RequestEmailChangeRequest) Descriptor() ([]byte, []int) {
+	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RequestEmailChangeRequest) GetNewEmail() string {
+	if x != nil {
+		return x.NewEmail
+	}
+	return ""
+}
+
+type RequestEmailChangeResponse struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	EmailChangeRequestId string                 `protobuf:"bytes,1,opt,name=email_change_request_id,json=emailChangeRequestId,proto3" json:"email_change_request_id,omitempty"`
+	ChallengeId          string                 `protobuf:"bytes,2,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	ExpiresIn            int32                  `protobuf:"varint,3,opt,name=expires_in,json=expiresIn,proto3" json:"expires_in,omitempty"`
+	ResendAfter          int32                  `protobuf:"varint,4,opt,name=resend_after,json=resendAfter,proto3" json:"resend_after,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *RequestEmailChangeResponse) Reset() {
+	*x = RequestEmailChangeResponse{}
+	mi := &file_proto_example_v1_identity_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestEmailChangeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestEmailChangeResponse) ProtoMessage() {}
+
+func (x *RequestEmailChangeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_example_v1_identity_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestEmailChangeResponse.ProtoReflect.Descriptor instead.
+func (*RequestEmailChangeResponse) Descriptor() ([]byte, []int) {
+	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *RequestEmailChangeResponse) GetEmailChangeRequestId() string {
+	if x != nil {
+		return x.EmailChangeRequestId
+	}
+	return ""
+}
+
+func (x *RequestEmailChangeResponse) GetChallengeId() string {
+	if x != nil {
+		return x.ChallengeId
+	}
+	return ""
+}
+
+func (x *RequestEmailChangeResponse) GetExpiresIn() int32 {
+	if x != nil {
+		return x.ExpiresIn
+	}
+	return 0
+}
+
+func (x *RequestEmailChangeResponse) GetResendAfter() int32 {
+	if x != nil {
+		return x.ResendAfter
+	}
+	return 0
+}
+
+type AuthorizeEmailChangeRequest struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	EmailChangeRequestId string                 `protobuf:"bytes,1,opt,name=email_change_request_id,json=emailChangeRequestId,proto3" json:"email_change_request_id,omitempty"`
+	ChallengeId          string                 `protobuf:"bytes,2,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	Code                 string                 `protobuf:"bytes,3,opt,name=code,proto3" json:"code,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *AuthorizeEmailChangeRequest) Reset() {
+	*x = AuthorizeEmailChangeRequest{}
+	mi := &file_proto_example_v1_identity_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizeEmailChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizeEmailChangeRequest) ProtoMessage() {}
+
+func (x *AuthorizeEmailChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_example_v1_identity_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizeEmailChangeRequest.ProtoReflect.Descriptor instead.
+func (*AuthorizeEmailChangeRequest) Descriptor() ([]byte, []int) {
+	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *AuthorizeEmailChangeRequest) GetEmailChangeRequestId() string {
+	if x != nil {
+		return x.EmailChangeRequestId
+	}
+	return ""
+}
+
+func (x *AuthorizeEmailChangeRequest) GetChallengeId() string {
+	if x != nil {
+		return x.ChallengeId
+	}
+	return ""
+}
+
+func (x *AuthorizeEmailChangeRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+type AuthorizeEmailChangeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChallengeId   string                 `protobuf:"bytes,1,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	ExpiresIn     int32                  `protobuf:"varint,2,opt,name=expires_in,json=expiresIn,proto3" json:"expires_in,omitempty"`
+	ResendAfter   int32                  `protobuf:"varint,3,opt,name=resend_after,json=resendAfter,proto3" json:"resend_after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthorizeEmailChangeResponse) Reset() {
+	*x = AuthorizeEmailChangeResponse{}
+	mi := &file_proto_example_v1_identity_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizeEmailChangeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizeEmailChangeResponse) ProtoMessage() {}
+
+func (x *AuthorizeEmailChangeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_example_v1_identity_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizeEmailChangeResponse.ProtoReflect.Descriptor instead.
+func (*AuthorizeEmailChangeResponse) Descriptor() ([]byte, []int) {
+	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *AuthorizeEmailChangeResponse) GetChallengeId() string {
+	if x != nil {
+		return x.ChallengeId
+	}
+	return ""
+}
+
+func (x *AuthorizeEmailChangeResponse) GetExpiresIn() int32 {
+	if x != nil {
+		return x.ExpiresIn
+	}
+	return 0
+}
+
+func (x *AuthorizeEmailChangeResponse) GetResendAfter() int32 {
+	if x != nil {
+		return x.ResendAfter
+	}
+	return 0
+}
+
+type ConfirmEmailChangeRequest struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	EmailChangeRequestId string                 `protobuf:"bytes,1,opt,name=email_change_request_id,json=emailChangeRequestId,proto3" json:"email_change_request_id,omitempty"`
+	ChallengeId          string                 `protobuf:"bytes,2,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	Code                 string                 `protobuf:"bytes,3,opt,name=code,proto3" json:"code,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *ConfirmEmailChangeRequest) Reset() {
+	*x = ConfirmEmailChangeRequest{}
+	mi := &file_proto_example_v1_identity_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmEmailChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmEmailChangeRequest) ProtoMessage() {}
+
+func (x *ConfirmEmailChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_example_v1_identity_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmEmailChangeRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmEmailChangeRequest) Descriptor() ([]byte, []int) {
+	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ConfirmEmailChangeRequest) GetEmailChangeRequestId() string {
+	if x != nil {
+		return x.EmailChangeRequestId
+	}
+	return ""
+}
+
+func (x *ConfirmEmailChangeRequest) GetChallengeId() string {
+	if x != nil {
+		return x.ChallengeId
+	}
+	return ""
+}
+
+func (x *ConfirmEmailChangeRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+type ConfirmEmailChangeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmEmailChangeResponse) Reset() {
+	*x = ConfirmEmailChangeResponse{}
+	mi := &file_proto_example_v1_identity_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmEmailChangeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmEmailChangeResponse) ProtoMessage() {}
+
+func (x *ConfirmEmailChangeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_example_v1_identity_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmEmailChangeResponse.ProtoReflect.Descriptor instead.
+func (*ConfirmEmailChangeResponse) Descriptor() ([]byte, []int) {
+	return file_proto_example_v1_identity_proto_rawDescGZIP(), []int{19}
+}
+
 var File_proto_example_v1_identity_proto protoreflect.FileDescriptor
 
 const file_proto_example_v1_identity_proto_rawDesc = "" +
 	"\n" +
-	"\x1fproto/example/v1/identity.proto\x12\x13cardhub.identity.v1\"_\n" +
-	"\x0fRegisterRequest\x12\x14\n" +
-	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
-	"\busername\x18\x02 \x01(\tR\busername\x12\x1a\n" +
-	"\bpassword\x18\x03 \x01(\tR\bpassword\"+\n" +
-	"\x10RegisterResponse\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\"@\n" +
-	"\fLoginRequest\x12\x14\n" +
-	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
-	"\bpassword\x18\x02 \x01(\tR\bpassword\"W\n" +
-	"\rLoginResponse\x12!\n" +
+	"\x1fproto/example/v1/identity.proto\x12\x13cardhub.identity.v1\"3\n" +
+	"\x1bRequestAuthChallengeRequest\x12\x14\n" +
+	"\x05email\x18\x01 \x01(\tR\x05email\"\x83\x01\n" +
+	"\x1cRequestAuthChallengeResponse\x12!\n" +
+	"\fchallenge_id\x18\x01 \x01(\tR\vchallengeId\x12\x1d\n" +
+	"\n" +
+	"expires_in\x18\x02 \x01(\x05R\texpiresIn\x12!\n" +
+	"\fresend_after\x18\x03 \x01(\x05R\vresendAfter\"S\n" +
+	"\x1aVerifyAuthChallengeRequest\x12!\n" +
+	"\fchallenge_id\x18\x01 \x01(\tR\vchallengeId\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\"\x96\x01\n" +
+	"\x1bVerifyAuthChallengeResponse\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12#\n" +
-	"\rrefresh_token\x18\x02 \x01(\tR\frefreshToken\":\n" +
+	"\rrefresh_token\x18\x02 \x01(\tR\frefreshToken\x12/\n" +
+	"\x13onboarding_required\x18\x03 \x01(\bR\x12onboardingRequired\":\n" +
 	"\x13RefreshTokenRequest\x12#\n" +
 	"\rrefresh_token\x18\x01 \x01(\tR\frefreshToken\"^\n" +
 	"\x14RefreshTokenResponse\x12!\n" +
@@ -530,18 +1031,53 @@ const file_proto_example_v1_identity_proto_rawDesc = "" +
 	"\rrefresh_token\x18\x02 \x01(\tR\frefreshToken\"4\n" +
 	"\rLogoutRequest\x12#\n" +
 	"\rrefresh_token\x18\x01 \x01(\tR\frefreshToken\"\x10\n" +
-	"\x0eLogoutResponse\"\x0e\n" +
-	"\fGetMeRequest\"Z\n" +
+	"\x0eLogoutResponse\"\x12\n" +
+	"\x10LogoutAllRequest\"\x13\n" +
+	"\x11LogoutAllResponse\"\x0e\n" +
+	"\fGetMeRequest\"\x9d\x01\n" +
 	"\rGetMeResponse\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
-	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1a\n" +
-	"\busername\x18\x03 \x01(\tR\busername2\xc2\x03\n" +
-	"\x0fIdentityService\x12W\n" +
-	"\bRegister\x12$.cardhub.identity.v1.RegisterRequest\x1a%.cardhub.identity.v1.RegisterResponse\x12N\n" +
-	"\x05Login\x12!.cardhub.identity.v1.LoginRequest\x1a\".cardhub.identity.v1.LoginResponse\x12c\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1f\n" +
+	"\busername\x18\x03 \x01(\tH\x00R\busername\x88\x01\x01\x12/\n" +
+	"\x13onboarding_required\x18\x04 \x01(\bR\x12onboardingRequiredB\v\n" +
+	"\t_username\"2\n" +
+	"\x14ClaimUsernameRequest\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\"3\n" +
+	"\x15ClaimUsernameResponse\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\"8\n" +
+	"\x19RequestEmailChangeRequest\x12\x1b\n" +
+	"\tnew_email\x18\x01 \x01(\tR\bnewEmail\"\xb8\x01\n" +
+	"\x1aRequestEmailChangeResponse\x125\n" +
+	"\x17email_change_request_id\x18\x01 \x01(\tR\x14emailChangeRequestId\x12!\n" +
+	"\fchallenge_id\x18\x02 \x01(\tR\vchallengeId\x12\x1d\n" +
+	"\n" +
+	"expires_in\x18\x03 \x01(\x05R\texpiresIn\x12!\n" +
+	"\fresend_after\x18\x04 \x01(\x05R\vresendAfter\"\x8b\x01\n" +
+	"\x1bAuthorizeEmailChangeRequest\x125\n" +
+	"\x17email_change_request_id\x18\x01 \x01(\tR\x14emailChangeRequestId\x12!\n" +
+	"\fchallenge_id\x18\x02 \x01(\tR\vchallengeId\x12\x12\n" +
+	"\x04code\x18\x03 \x01(\tR\x04code\"\x83\x01\n" +
+	"\x1cAuthorizeEmailChangeResponse\x12!\n" +
+	"\fchallenge_id\x18\x01 \x01(\tR\vchallengeId\x12\x1d\n" +
+	"\n" +
+	"expires_in\x18\x02 \x01(\x05R\texpiresIn\x12!\n" +
+	"\fresend_after\x18\x03 \x01(\x05R\vresendAfter\"\x89\x01\n" +
+	"\x19ConfirmEmailChangeRequest\x125\n" +
+	"\x17email_change_request_id\x18\x01 \x01(\tR\x14emailChangeRequestId\x12!\n" +
+	"\fchallenge_id\x18\x02 \x01(\tR\vchallengeId\x12\x12\n" +
+	"\x04code\x18\x03 \x01(\tR\x04code\"\x1c\n" +
+	"\x1aConfirmEmailChangeResponse2\xbf\b\n" +
+	"\x0fIdentityService\x12{\n" +
+	"\x14RequestAuthChallenge\x120.cardhub.identity.v1.RequestAuthChallengeRequest\x1a1.cardhub.identity.v1.RequestAuthChallengeResponse\x12x\n" +
+	"\x13VerifyAuthChallenge\x12/.cardhub.identity.v1.VerifyAuthChallengeRequest\x1a0.cardhub.identity.v1.VerifyAuthChallengeResponse\x12c\n" +
 	"\fRefreshToken\x12(.cardhub.identity.v1.RefreshTokenRequest\x1a).cardhub.identity.v1.RefreshTokenResponse\x12Q\n" +
-	"\x06Logout\x12\".cardhub.identity.v1.LogoutRequest\x1a#.cardhub.identity.v1.LogoutResponse\x12N\n" +
-	"\x05GetMe\x12!.cardhub.identity.v1.GetMeRequest\x1a\".cardhub.identity.v1.GetMeResponseB5Z3cardhub/backend/protocol/gen/identity/v1;identityv1b\x06proto3"
+	"\x06Logout\x12\".cardhub.identity.v1.LogoutRequest\x1a#.cardhub.identity.v1.LogoutResponse\x12Z\n" +
+	"\tLogoutAll\x12%.cardhub.identity.v1.LogoutAllRequest\x1a&.cardhub.identity.v1.LogoutAllResponse\x12N\n" +
+	"\x05GetMe\x12!.cardhub.identity.v1.GetMeRequest\x1a\".cardhub.identity.v1.GetMeResponse\x12f\n" +
+	"\rClaimUsername\x12).cardhub.identity.v1.ClaimUsernameRequest\x1a*.cardhub.identity.v1.ClaimUsernameResponse\x12u\n" +
+	"\x12RequestEmailChange\x12..cardhub.identity.v1.RequestEmailChangeRequest\x1a/.cardhub.identity.v1.RequestEmailChangeResponse\x12{\n" +
+	"\x14AuthorizeEmailChange\x120.cardhub.identity.v1.AuthorizeEmailChangeRequest\x1a1.cardhub.identity.v1.AuthorizeEmailChangeResponse\x12u\n" +
+	"\x12ConfirmEmailChange\x12..cardhub.identity.v1.ConfirmEmailChangeRequest\x1a/.cardhub.identity.v1.ConfirmEmailChangeResponseB5Z3cardhub/backend/protocol/gen/identity/v1;identityv1b\x06proto3"
 
 var (
 	file_proto_example_v1_identity_proto_rawDescOnce sync.Once
@@ -555,35 +1091,55 @@ func file_proto_example_v1_identity_proto_rawDescGZIP() []byte {
 	return file_proto_example_v1_identity_proto_rawDescData
 }
 
-var file_proto_example_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_proto_example_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_proto_example_v1_identity_proto_goTypes = []any{
-	(*RegisterRequest)(nil),      // 0: cardhub.identity.v1.RegisterRequest
-	(*RegisterResponse)(nil),     // 1: cardhub.identity.v1.RegisterResponse
-	(*LoginRequest)(nil),         // 2: cardhub.identity.v1.LoginRequest
-	(*LoginResponse)(nil),        // 3: cardhub.identity.v1.LoginResponse
-	(*RefreshTokenRequest)(nil),  // 4: cardhub.identity.v1.RefreshTokenRequest
-	(*RefreshTokenResponse)(nil), // 5: cardhub.identity.v1.RefreshTokenResponse
-	(*LogoutRequest)(nil),        // 6: cardhub.identity.v1.LogoutRequest
-	(*LogoutResponse)(nil),       // 7: cardhub.identity.v1.LogoutResponse
-	(*GetMeRequest)(nil),         // 8: cardhub.identity.v1.GetMeRequest
-	(*GetMeResponse)(nil),        // 9: cardhub.identity.v1.GetMeResponse
+	(*RequestAuthChallengeRequest)(nil),  // 0: cardhub.identity.v1.RequestAuthChallengeRequest
+	(*RequestAuthChallengeResponse)(nil), // 1: cardhub.identity.v1.RequestAuthChallengeResponse
+	(*VerifyAuthChallengeRequest)(nil),   // 2: cardhub.identity.v1.VerifyAuthChallengeRequest
+	(*VerifyAuthChallengeResponse)(nil),  // 3: cardhub.identity.v1.VerifyAuthChallengeResponse
+	(*RefreshTokenRequest)(nil),          // 4: cardhub.identity.v1.RefreshTokenRequest
+	(*RefreshTokenResponse)(nil),         // 5: cardhub.identity.v1.RefreshTokenResponse
+	(*LogoutRequest)(nil),                // 6: cardhub.identity.v1.LogoutRequest
+	(*LogoutResponse)(nil),               // 7: cardhub.identity.v1.LogoutResponse
+	(*LogoutAllRequest)(nil),             // 8: cardhub.identity.v1.LogoutAllRequest
+	(*LogoutAllResponse)(nil),            // 9: cardhub.identity.v1.LogoutAllResponse
+	(*GetMeRequest)(nil),                 // 10: cardhub.identity.v1.GetMeRequest
+	(*GetMeResponse)(nil),                // 11: cardhub.identity.v1.GetMeResponse
+	(*ClaimUsernameRequest)(nil),         // 12: cardhub.identity.v1.ClaimUsernameRequest
+	(*ClaimUsernameResponse)(nil),        // 13: cardhub.identity.v1.ClaimUsernameResponse
+	(*RequestEmailChangeRequest)(nil),    // 14: cardhub.identity.v1.RequestEmailChangeRequest
+	(*RequestEmailChangeResponse)(nil),   // 15: cardhub.identity.v1.RequestEmailChangeResponse
+	(*AuthorizeEmailChangeRequest)(nil),  // 16: cardhub.identity.v1.AuthorizeEmailChangeRequest
+	(*AuthorizeEmailChangeResponse)(nil), // 17: cardhub.identity.v1.AuthorizeEmailChangeResponse
+	(*ConfirmEmailChangeRequest)(nil),    // 18: cardhub.identity.v1.ConfirmEmailChangeRequest
+	(*ConfirmEmailChangeResponse)(nil),   // 19: cardhub.identity.v1.ConfirmEmailChangeResponse
 }
 var file_proto_example_v1_identity_proto_depIdxs = []int32{
-	0, // 0: cardhub.identity.v1.IdentityService.Register:input_type -> cardhub.identity.v1.RegisterRequest
-	2, // 1: cardhub.identity.v1.IdentityService.Login:input_type -> cardhub.identity.v1.LoginRequest
-	4, // 2: cardhub.identity.v1.IdentityService.RefreshToken:input_type -> cardhub.identity.v1.RefreshTokenRequest
-	6, // 3: cardhub.identity.v1.IdentityService.Logout:input_type -> cardhub.identity.v1.LogoutRequest
-	8, // 4: cardhub.identity.v1.IdentityService.GetMe:input_type -> cardhub.identity.v1.GetMeRequest
-	1, // 5: cardhub.identity.v1.IdentityService.Register:output_type -> cardhub.identity.v1.RegisterResponse
-	3, // 6: cardhub.identity.v1.IdentityService.Login:output_type -> cardhub.identity.v1.LoginResponse
-	5, // 7: cardhub.identity.v1.IdentityService.RefreshToken:output_type -> cardhub.identity.v1.RefreshTokenResponse
-	7, // 8: cardhub.identity.v1.IdentityService.Logout:output_type -> cardhub.identity.v1.LogoutResponse
-	9, // 9: cardhub.identity.v1.IdentityService.GetMe:output_type -> cardhub.identity.v1.GetMeResponse
-	5, // [5:10] is the sub-list for method output_type
-	0, // [0:5] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	0,  // 0: cardhub.identity.v1.IdentityService.RequestAuthChallenge:input_type -> cardhub.identity.v1.RequestAuthChallengeRequest
+	2,  // 1: cardhub.identity.v1.IdentityService.VerifyAuthChallenge:input_type -> cardhub.identity.v1.VerifyAuthChallengeRequest
+	4,  // 2: cardhub.identity.v1.IdentityService.RefreshToken:input_type -> cardhub.identity.v1.RefreshTokenRequest
+	6,  // 3: cardhub.identity.v1.IdentityService.Logout:input_type -> cardhub.identity.v1.LogoutRequest
+	8,  // 4: cardhub.identity.v1.IdentityService.LogoutAll:input_type -> cardhub.identity.v1.LogoutAllRequest
+	10, // 5: cardhub.identity.v1.IdentityService.GetMe:input_type -> cardhub.identity.v1.GetMeRequest
+	12, // 6: cardhub.identity.v1.IdentityService.ClaimUsername:input_type -> cardhub.identity.v1.ClaimUsernameRequest
+	14, // 7: cardhub.identity.v1.IdentityService.RequestEmailChange:input_type -> cardhub.identity.v1.RequestEmailChangeRequest
+	16, // 8: cardhub.identity.v1.IdentityService.AuthorizeEmailChange:input_type -> cardhub.identity.v1.AuthorizeEmailChangeRequest
+	18, // 9: cardhub.identity.v1.IdentityService.ConfirmEmailChange:input_type -> cardhub.identity.v1.ConfirmEmailChangeRequest
+	1,  // 10: cardhub.identity.v1.IdentityService.RequestAuthChallenge:output_type -> cardhub.identity.v1.RequestAuthChallengeResponse
+	3,  // 11: cardhub.identity.v1.IdentityService.VerifyAuthChallenge:output_type -> cardhub.identity.v1.VerifyAuthChallengeResponse
+	5,  // 12: cardhub.identity.v1.IdentityService.RefreshToken:output_type -> cardhub.identity.v1.RefreshTokenResponse
+	7,  // 13: cardhub.identity.v1.IdentityService.Logout:output_type -> cardhub.identity.v1.LogoutResponse
+	9,  // 14: cardhub.identity.v1.IdentityService.LogoutAll:output_type -> cardhub.identity.v1.LogoutAllResponse
+	11, // 15: cardhub.identity.v1.IdentityService.GetMe:output_type -> cardhub.identity.v1.GetMeResponse
+	13, // 16: cardhub.identity.v1.IdentityService.ClaimUsername:output_type -> cardhub.identity.v1.ClaimUsernameResponse
+	15, // 17: cardhub.identity.v1.IdentityService.RequestEmailChange:output_type -> cardhub.identity.v1.RequestEmailChangeResponse
+	17, // 18: cardhub.identity.v1.IdentityService.AuthorizeEmailChange:output_type -> cardhub.identity.v1.AuthorizeEmailChangeResponse
+	19, // 19: cardhub.identity.v1.IdentityService.ConfirmEmailChange:output_type -> cardhub.identity.v1.ConfirmEmailChangeResponse
+	10, // [10:20] is the sub-list for method output_type
+	0,  // [0:10] is the sub-list for method input_type
+	0,  // [0:0] is the sub-list for extension type_name
+	0,  // [0:0] is the sub-list for extension extendee
+	0,  // [0:0] is the sub-list for field type_name
 }
 
 func init() { file_proto_example_v1_identity_proto_init() }
@@ -591,13 +1147,14 @@ func file_proto_example_v1_identity_proto_init() {
 	if File_proto_example_v1_identity_proto != nil {
 		return
 	}
+	file_proto_example_v1_identity_proto_msgTypes[11].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_example_v1_identity_proto_rawDesc), len(file_proto_example_v1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"net/netip"
 	"time"
 
 	"cardhub/backend/gateway/internal/auth"
@@ -21,6 +22,7 @@ func Router(
 	identityClient identityv1.IdentityServiceClient,
 	verifier *auth.Verifier,
 	logger *zap.Logger,
+	trustedProxies ...netip.Prefix,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -50,6 +52,7 @@ func Router(
 
 	// Protect all routes except the explicit public allowlist.
 	r.Use(auth.Middleware(verifier))
+	r.Use(auth.NewRateLimiter(trustedProxies).Middleware)
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -64,7 +67,7 @@ func Router(
 			Type:         "http",
 			Scheme:       "bearer",
 			BearerFormat: "JWT",
-			Description:  "Enter your access token obtained from /v1/auth/login",
+			Description:  "Enter your access token obtained from /v1/auth/verify",
 		},
 	}
 

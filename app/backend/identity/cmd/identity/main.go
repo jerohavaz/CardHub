@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -11,6 +12,7 @@ import (
 	"cardhub/backend/foundation/logging"
 	foundationpostgres "cardhub/backend/foundation/postgres"
 	"cardhub/backend/identity/internal/config"
+	"cardhub/backend/identity/internal/mailer"
 	repository "cardhub/backend/identity/internal/postgres"
 	"cardhub/backend/identity/internal/service"
 	"cardhub/backend/identity/internal/token"
@@ -21,20 +23,26 @@ import (
 )
 
 func main() {
-	// Load and validate configuration.
-	cfg, err := config.Load()
-	if err != nil {
-		log.Fatal("configuration: ", err)
-	}
-
-	// Initialize logging.
-	logger, err := logging.New(cfg.AppEnv == "development")
-	if err != nil {
+	if err := run(); err != nil {
 		log.Fatal(err)
 	}
-	defer logger.Sync()
+}
 
-	// Handle shutdown signals.
+func run() error {
+	// Load application configuration.
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("load configuration: %w", err)
+	}
+
+	// Initialize structured logging.
+	logger, err := logging.New(cfg.AppEnv.IsDevelopment())
+	if err != nil {
+		return fmt.Errorf("initialize logger: %w", err)
+	}
+	defer func() { _ = logger.Sync() }()
+
+	// Handle graceful shutdown.
 	ctx, stop := signal.NotifyContext(
 		context.Background(),
 		os.Interrupt,
@@ -45,7 +53,7 @@ func main() {
 	// Connect to PostgreSQL.
 	pool, err := foundationpostgres.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
-		logger.Fatal("postgres", zap.Error(err))
+		return fmt.Errorf("connect to PostgreSQL: %w", err)
 	}
 	defer pool.Close()
 
@@ -59,21 +67,39 @@ func main() {
 		},
 	)
 	if err != nil {
-		logger.Fatal("JWT signer", zap.Error(err))
+		return fmt.Errorf("initialize JWT signer: %w", err)
 	}
 
-	// Initialize repositories and business logic.
-	users := repository.NewUserRepository(pool)
-	sessions := repository.NewSessionRepository(pool)
-
-	svc := service.New(
-		users,
-		sessions,
-		signer,
-		cfg.JWTRefreshTTL,
+	// Initialize environment-specific mailer.
+	sender, err := mailer.NewSender(
+		cfg.AppEnv,
+		cfg.SMTP,
+		logger,
 	)
+	if err != nil {
+		return fmt.Errorf("initialize mailer: %w", err)
+	}
 
-	// Register gRPC handlers.
+	// Initialize repositories and transaction manager.
+	store := repository.NewStore(pool)
+
+	// Initialize identity business logic.
+	svc, err := service.New(
+		store.Repositories(),
+		store,
+		sender,
+		signer,
+		service.DefaultConfig(
+			cfg.OTPSecret,
+			cfg.JWTRefreshTTL,
+		),
+		logger,
+	)
+	if err != nil {
+		return fmt.Errorf("initialize identity service: %w", err)
+	}
+
+	// Initialize gRPC server and register handlers.
 	server := grpcserver.New(logger)
 
 	identityv1.RegisterIdentityServiceServer(
@@ -81,13 +107,19 @@ func main() {
 		transport.New(svc, logger),
 	)
 
-	// Start the gRPC server.
+	logger.Info("identity service initialized",
+		zap.String("environment", string(cfg.AppEnv)),
+	)
+
+	// Start serving requests.
 	if err := grpcserver.Run(
 		ctx,
 		cfg.GRPCAddr,
 		server,
 		logger,
 	); err != nil {
-		logger.Fatal("grpc server", zap.Error(err))
+		return fmt.Errorf("run identity gRPC server: %w", err)
 	}
+
+	return nil
 }

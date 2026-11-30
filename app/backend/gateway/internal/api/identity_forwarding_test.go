@@ -23,7 +23,7 @@ func (c *capturingIdentityClient) GetMe(ctx context.Context, _ *identityv1.GetMe
 	if len(ids) == 1 {
 		c.forwardedID = ids[0]
 	}
-	return &identityv1.GetMeResponse{UserId: c.forwardedID, Email: "test@example.com", Username: "testuser"}, nil
+	return &identityv1.GetMeResponse{UserId: c.forwardedID, Email: "test@example.com", Username: stringPtr("testuser")}, nil
 }
 func TestGetMeForwardsVerifiedIdentityNotClientHeader(t *testing.T) {
 	verifier, jwtToken := testAuth(t)

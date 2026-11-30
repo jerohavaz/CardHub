@@ -19,11 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	IdentityService_Register_FullMethodName     = "/cardhub.identity.v1.IdentityService/Register"
-	IdentityService_Login_FullMethodName        = "/cardhub.identity.v1.IdentityService/Login"
-	IdentityService_RefreshToken_FullMethodName = "/cardhub.identity.v1.IdentityService/RefreshToken"
-	IdentityService_Logout_FullMethodName       = "/cardhub.identity.v1.IdentityService/Logout"
-	IdentityService_GetMe_FullMethodName        = "/cardhub.identity.v1.IdentityService/GetMe"
+	IdentityService_RequestAuthChallenge_FullMethodName = "/cardhub.identity.v1.IdentityService/RequestAuthChallenge"
+	IdentityService_VerifyAuthChallenge_FullMethodName  = "/cardhub.identity.v1.IdentityService/VerifyAuthChallenge"
+	IdentityService_RefreshToken_FullMethodName         = "/cardhub.identity.v1.IdentityService/RefreshToken"
+	IdentityService_Logout_FullMethodName               = "/cardhub.identity.v1.IdentityService/Logout"
+	IdentityService_LogoutAll_FullMethodName            = "/cardhub.identity.v1.IdentityService/LogoutAll"
+	IdentityService_GetMe_FullMethodName                = "/cardhub.identity.v1.IdentityService/GetMe"
+	IdentityService_ClaimUsername_FullMethodName        = "/cardhub.identity.v1.IdentityService/ClaimUsername"
+	IdentityService_RequestEmailChange_FullMethodName   = "/cardhub.identity.v1.IdentityService/RequestEmailChange"
+	IdentityService_AuthorizeEmailChange_FullMethodName = "/cardhub.identity.v1.IdentityService/AuthorizeEmailChange"
+	IdentityService_ConfirmEmailChange_FullMethodName   = "/cardhub.identity.v1.IdentityService/ConfirmEmailChange"
 )
 
 // IdentityServiceClient is the client API for IdentityService service.
@@ -31,12 +36,19 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type IdentityServiceClient interface {
 	// Authentication
-	Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error)
-	Login(ctx context.Context, in *LoginRequest, opts ...grpc.CallOption) (*LoginResponse, error)
+	RequestAuthChallenge(ctx context.Context, in *RequestAuthChallengeRequest, opts ...grpc.CallOption) (*RequestAuthChallengeResponse, error)
+	VerifyAuthChallenge(ctx context.Context, in *VerifyAuthChallengeRequest, opts ...grpc.CallOption) (*VerifyAuthChallengeResponse, error)
+	// Sessions
 	RefreshToken(ctx context.Context, in *RefreshTokenRequest, opts ...grpc.CallOption) (*RefreshTokenResponse, error)
 	Logout(ctx context.Context, in *LogoutRequest, opts ...grpc.CallOption) (*LogoutResponse, error)
+	LogoutAll(ctx context.Context, in *LogoutAllRequest, opts ...grpc.CallOption) (*LogoutAllResponse, error)
 	// Users
 	GetMe(ctx context.Context, in *GetMeRequest, opts ...grpc.CallOption) (*GetMeResponse, error)
+	ClaimUsername(ctx context.Context, in *ClaimUsernameRequest, opts ...grpc.CallOption) (*ClaimUsernameResponse, error)
+	// Email change
+	RequestEmailChange(ctx context.Context, in *RequestEmailChangeRequest, opts ...grpc.CallOption) (*RequestEmailChangeResponse, error)
+	AuthorizeEmailChange(ctx context.Context, in *AuthorizeEmailChangeRequest, opts ...grpc.CallOption) (*AuthorizeEmailChangeResponse, error)
+	ConfirmEmailChange(ctx context.Context, in *ConfirmEmailChangeRequest, opts ...grpc.CallOption) (*ConfirmEmailChangeResponse, error)
 }
 
 type identityServiceClient struct {
@@ -47,20 +59,20 @@ func NewIdentityServiceClient(cc grpc.ClientConnInterface) IdentityServiceClient
 	return &identityServiceClient{cc}
 }
 
-func (c *identityServiceClient) Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error) {
+func (c *identityServiceClient) RequestAuthChallenge(ctx context.Context, in *RequestAuthChallengeRequest, opts ...grpc.CallOption) (*RequestAuthChallengeResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(RegisterResponse)
-	err := c.cc.Invoke(ctx, IdentityService_Register_FullMethodName, in, out, cOpts...)
+	out := new(RequestAuthChallengeResponse)
+	err := c.cc.Invoke(ctx, IdentityService_RequestAuthChallenge_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *identityServiceClient) Login(ctx context.Context, in *LoginRequest, opts ...grpc.CallOption) (*LoginResponse, error) {
+func (c *identityServiceClient) VerifyAuthChallenge(ctx context.Context, in *VerifyAuthChallengeRequest, opts ...grpc.CallOption) (*VerifyAuthChallengeResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(LoginResponse)
-	err := c.cc.Invoke(ctx, IdentityService_Login_FullMethodName, in, out, cOpts...)
+	out := new(VerifyAuthChallengeResponse)
+	err := c.cc.Invoke(ctx, IdentityService_VerifyAuthChallenge_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -87,10 +99,60 @@ func (c *identityServiceClient) Logout(ctx context.Context, in *LogoutRequest, o
 	return out, nil
 }
 
+func (c *identityServiceClient) LogoutAll(ctx context.Context, in *LogoutAllRequest, opts ...grpc.CallOption) (*LogoutAllResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LogoutAllResponse)
+	err := c.cc.Invoke(ctx, IdentityService_LogoutAll_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *identityServiceClient) GetMe(ctx context.Context, in *GetMeRequest, opts ...grpc.CallOption) (*GetMeResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetMeResponse)
 	err := c.cc.Invoke(ctx, IdentityService_GetMe_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) ClaimUsername(ctx context.Context, in *ClaimUsernameRequest, opts ...grpc.CallOption) (*ClaimUsernameResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ClaimUsernameResponse)
+	err := c.cc.Invoke(ctx, IdentityService_ClaimUsername_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) RequestEmailChange(ctx context.Context, in *RequestEmailChangeRequest, opts ...grpc.CallOption) (*RequestEmailChangeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RequestEmailChangeResponse)
+	err := c.cc.Invoke(ctx, IdentityService_RequestEmailChange_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) AuthorizeEmailChange(ctx context.Context, in *AuthorizeEmailChangeRequest, opts ...grpc.CallOption) (*AuthorizeEmailChangeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AuthorizeEmailChangeResponse)
+	err := c.cc.Invoke(ctx, IdentityService_AuthorizeEmailChange_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) ConfirmEmailChange(ctx context.Context, in *ConfirmEmailChangeRequest, opts ...grpc.CallOption) (*ConfirmEmailChangeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfirmEmailChangeResponse)
+	err := c.cc.Invoke(ctx, IdentityService_ConfirmEmailChange_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -102,12 +164,19 @@ func (c *identityServiceClient) GetMe(ctx context.Context, in *GetMeRequest, opt
 // for forward compatibility.
 type IdentityServiceServer interface {
 	// Authentication
-	Register(context.Context, *RegisterRequest) (*RegisterResponse, error)
-	Login(context.Context, *LoginRequest) (*LoginResponse, error)
+	RequestAuthChallenge(context.Context, *RequestAuthChallengeRequest) (*RequestAuthChallengeResponse, error)
+	VerifyAuthChallenge(context.Context, *VerifyAuthChallengeRequest) (*VerifyAuthChallengeResponse, error)
+	// Sessions
 	RefreshToken(context.Context, *RefreshTokenRequest) (*RefreshTokenResponse, error)
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
+	LogoutAll(context.Context, *LogoutAllRequest) (*LogoutAllResponse, error)
 	// Users
 	GetMe(context.Context, *GetMeRequest) (*GetMeResponse, error)
+	ClaimUsername(context.Context, *ClaimUsernameRequest) (*ClaimUsernameResponse, error)
+	// Email change
+	RequestEmailChange(context.Context, *RequestEmailChangeRequest) (*RequestEmailChangeResponse, error)
+	AuthorizeEmailChange(context.Context, *AuthorizeEmailChangeRequest) (*AuthorizeEmailChangeResponse, error)
+	ConfirmEmailChange(context.Context, *ConfirmEmailChangeRequest) (*ConfirmEmailChangeResponse, error)
 	mustEmbedUnimplementedIdentityServiceServer()
 }
 
@@ -118,11 +187,11 @@ type IdentityServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedIdentityServiceServer struct{}
 
-func (UnimplementedIdentityServiceServer) Register(context.Context, *RegisterRequest) (*RegisterResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method Register not implemented")
+func (UnimplementedIdentityServiceServer) RequestAuthChallenge(context.Context, *RequestAuthChallengeRequest) (*RequestAuthChallengeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RequestAuthChallenge not implemented")
 }
-func (UnimplementedIdentityServiceServer) Login(context.Context, *LoginRequest) (*LoginResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method Login not implemented")
+func (UnimplementedIdentityServiceServer) VerifyAuthChallenge(context.Context, *VerifyAuthChallengeRequest) (*VerifyAuthChallengeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method VerifyAuthChallenge not implemented")
 }
 func (UnimplementedIdentityServiceServer) RefreshToken(context.Context, *RefreshTokenRequest) (*RefreshTokenResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RefreshToken not implemented")
@@ -130,8 +199,23 @@ func (UnimplementedIdentityServiceServer) RefreshToken(context.Context, *Refresh
 func (UnimplementedIdentityServiceServer) Logout(context.Context, *LogoutRequest) (*LogoutResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Logout not implemented")
 }
+func (UnimplementedIdentityServiceServer) LogoutAll(context.Context, *LogoutAllRequest) (*LogoutAllResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method LogoutAll not implemented")
+}
 func (UnimplementedIdentityServiceServer) GetMe(context.Context, *GetMeRequest) (*GetMeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetMe not implemented")
+}
+func (UnimplementedIdentityServiceServer) ClaimUsername(context.Context, *ClaimUsernameRequest) (*ClaimUsernameResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClaimUsername not implemented")
+}
+func (UnimplementedIdentityServiceServer) RequestEmailChange(context.Context, *RequestEmailChangeRequest) (*RequestEmailChangeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RequestEmailChange not implemented")
+}
+func (UnimplementedIdentityServiceServer) AuthorizeEmailChange(context.Context, *AuthorizeEmailChangeRequest) (*AuthorizeEmailChangeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AuthorizeEmailChange not implemented")
+}
+func (UnimplementedIdentityServiceServer) ConfirmEmailChange(context.Context, *ConfirmEmailChangeRequest) (*ConfirmEmailChangeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfirmEmailChange not implemented")
 }
 func (UnimplementedIdentityServiceServer) mustEmbedUnimplementedIdentityServiceServer() {}
 func (UnimplementedIdentityServiceServer) testEmbeddedByValue()                         {}
@@ -154,38 +238,38 @@ func RegisterIdentityServiceServer(s grpc.ServiceRegistrar, srv IdentityServiceS
 	s.RegisterService(&IdentityService_ServiceDesc, srv)
 }
 
-func _IdentityService_Register_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(RegisterRequest)
+func _IdentityService_RequestAuthChallenge_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestAuthChallengeRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(IdentityServiceServer).Register(ctx, in)
+		return srv.(IdentityServiceServer).RequestAuthChallenge(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: IdentityService_Register_FullMethodName,
+		FullMethod: IdentityService_RequestAuthChallenge_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(IdentityServiceServer).Register(ctx, req.(*RegisterRequest))
+		return srv.(IdentityServiceServer).RequestAuthChallenge(ctx, req.(*RequestAuthChallengeRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _IdentityService_Login_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(LoginRequest)
+func _IdentityService_VerifyAuthChallenge_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VerifyAuthChallengeRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(IdentityServiceServer).Login(ctx, in)
+		return srv.(IdentityServiceServer).VerifyAuthChallenge(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: IdentityService_Login_FullMethodName,
+		FullMethod: IdentityService_VerifyAuthChallenge_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(IdentityServiceServer).Login(ctx, req.(*LoginRequest))
+		return srv.(IdentityServiceServer).VerifyAuthChallenge(ctx, req.(*VerifyAuthChallengeRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -226,6 +310,24 @@ func _IdentityService_Logout_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IdentityService_LogoutAll_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LogoutAllRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).LogoutAll(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_LogoutAll_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).LogoutAll(ctx, req.(*LogoutAllRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _IdentityService_GetMe_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetMeRequest)
 	if err := dec(in); err != nil {
@@ -244,6 +346,78 @@ func _IdentityService_GetMe_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IdentityService_ClaimUsername_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClaimUsernameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).ClaimUsername(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_ClaimUsername_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).ClaimUsername(ctx, req.(*ClaimUsernameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_RequestEmailChange_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestEmailChangeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).RequestEmailChange(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_RequestEmailChange_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).RequestEmailChange(ctx, req.(*RequestEmailChangeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_AuthorizeEmailChange_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AuthorizeEmailChangeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).AuthorizeEmailChange(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_AuthorizeEmailChange_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).AuthorizeEmailChange(ctx, req.(*AuthorizeEmailChangeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_ConfirmEmailChange_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmEmailChangeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).ConfirmEmailChange(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_ConfirmEmailChange_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).ConfirmEmailChange(ctx, req.(*ConfirmEmailChangeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IdentityService_ServiceDesc is the grpc.ServiceDesc for IdentityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -252,12 +426,12 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 	HandlerType: (*IdentityServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "Register",
-			Handler:    _IdentityService_Register_Handler,
+			MethodName: "RequestAuthChallenge",
+			Handler:    _IdentityService_RequestAuthChallenge_Handler,
 		},
 		{
-			MethodName: "Login",
-			Handler:    _IdentityService_Login_Handler,
+			MethodName: "VerifyAuthChallenge",
+			Handler:    _IdentityService_VerifyAuthChallenge_Handler,
 		},
 		{
 			MethodName: "RefreshToken",
@@ -268,8 +442,28 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _IdentityService_Logout_Handler,
 		},
 		{
+			MethodName: "LogoutAll",
+			Handler:    _IdentityService_LogoutAll_Handler,
+		},
+		{
 			MethodName: "GetMe",
 			Handler:    _IdentityService_GetMe_Handler,
+		},
+		{
+			MethodName: "ClaimUsername",
+			Handler:    _IdentityService_ClaimUsername_Handler,
+		},
+		{
+			MethodName: "RequestEmailChange",
+			Handler:    _IdentityService_RequestEmailChange_Handler,
+		},
+		{
+			MethodName: "AuthorizeEmailChange",
+			Handler:    _IdentityService_AuthorizeEmailChange_Handler,
+		},
+		{
+			MethodName: "ConfirmEmailChange",
+			Handler:    _IdentityService_ConfirmEmailChange_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
