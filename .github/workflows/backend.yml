@@ -19,11 +19,14 @@ concurrency:
 
 jobs:
   test:
+    name: Backend validation
     runs-on: ubuntu-latest
     timeout-minutes: 20
+
     defaults:
       run:
         working-directory: app/backend
+
     services:
       postgres:
         image: postgres:18.6-alpine
@@ -38,28 +41,49 @@ jobs:
           --health-interval 2s
           --health-timeout 3s
           --health-retries 15
+
     env:
       TEST_DATABASE_URL: postgres://cardwise:test-only@localhost:5432/cardwise_test?sslmode=disable
       GOFLAGS: -mod=readonly
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
         with:
           go-version: "1.27.3"
           cache: true
           cache-dependency-path: app/backend/go.sum
+
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.14.0
+          working-directory: app/backend
+          install-only: true
+
       - name: Verify generated queries
         run: |
           make generate
           git diff --exit-code -- internal/database/generated
           test -z "$(git ls-files --others --exclude-standard -- internal/database/generated)"
-      - name: Check formatting
-        run: make fmt-check
+
       - name: Verify dependencies
         run: go mod verify
-      - name: Static analysis
-        run: make vet
+
+      - name: Validate linter configuration
+        run: golangci-lint config verify
+
+      - name: Check formatting
+        run: make fmt-check
+
+      - name: Run linters
+        run: make lint
+
       - name: Unit and PostgreSQL integration tests
         run: make test-race
+
       - name: Build backend
         run: make build
