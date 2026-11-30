@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+            "Run Preview" deploys @Preview functions of this library into
+            ui-tooling's PreviewActivity. Without an explicit theme it falls back
+            to the platform default with an ActionBar, which shows the activity
+            class name as a header and pushes the preview content out of bounds.
+        -->
+        <activity
+            android:name="androidx.compose.ui.tooling.PreviewActivity"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+    </application>
+
+</manifest>
