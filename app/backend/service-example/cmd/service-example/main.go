@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -20,20 +21,26 @@ import (
 )
 
 func main() {
-	// Load and validate configuration.
-	cfg, err := exampleconfig.Load()
-	if err != nil {
-		log.Fatal("configuration: ", err)
-	}
-
-	// Initialize logging.
-	logger, err := logging.New(cfg.AppEnv == "development")
-	if err != nil {
+	if err := run(); err != nil {
 		log.Fatal(err)
 	}
-	defer logger.Sync()
+}
 
-	// Handle shutdown signals.
+func run() error {
+	// Load application configuration.
+	cfg, err := exampleconfig.Load()
+	if err != nil {
+		return fmt.Errorf("load configuration: %w", err)
+	}
+
+	// Initialize structured logging.
+	logger, err := logging.New(cfg.AppEnv.IsDevelopment())
+	if err != nil {
+		return fmt.Errorf("initialize logger: %w", err)
+	}
+	defer func() { _ = logger.Sync() }()
+
+	// Handle graceful shutdown.
 	ctx, stop := signal.NotifyContext(
 		context.Background(),
 		os.Interrupt,
@@ -44,7 +51,7 @@ func main() {
 	// Connect to PostgreSQL.
 	pool, err := foundationpostgres.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
-		logger.Fatal("postgres", zap.Error(err))
+		return fmt.Errorf("connect to PostgreSQL: %w", err)
 	}
 	defer pool.Close()
 
@@ -52,12 +59,16 @@ func main() {
 	repo := repository.New(pool)
 	svc := service.New(repo)
 
-	// Register gRPC handlers.
+	// Initialize gRPC server and register handlers.
 	server := grpcserver.New(logger)
 
 	examplev1.RegisterExampleServiceServer(
 		server,
 		transport.New(svc, logger),
+	)
+
+	logger.Info("example service initialized",
+		zap.String("environment", string(cfg.AppEnv)),
 	)
 
 	// Start the gRPC server.
@@ -67,6 +78,8 @@ func main() {
 		server,
 		logger,
 	); err != nil {
-		logger.Fatal("grpc server", zap.Error(err))
+		return fmt.Errorf("run example gRPC server: %w", err)
 	}
+
+	return nil
 }
