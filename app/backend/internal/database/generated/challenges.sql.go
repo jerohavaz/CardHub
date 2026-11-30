@@ -13,9 +13,13 @@ import (
 )
 
 const consumeChallenge = `-- name: ConsumeChallenge :execrows
-UPDATE auth_challenges SET consumed_at = clock_timestamp()
-WHERE id = $1::uuid AND consumed_at IS NULL AND invalidated_at IS NULL
-AND expires_at > clock_timestamp() AND failed_attempts < $2::integer
+UPDATE auth_challenges
+SET consumed_at = clock_timestamp()
+WHERE id = $1::uuid
+  AND consumed_at IS NULL
+  AND invalidated_at IS NULL
+  AND expires_at > clock_timestamp()
+  AND failed_attempts < $2::integer
 `
 
 type ConsumeChallengeParams struct {
@@ -32,7 +36,11 @@ func (q *Queries) ConsumeChallenge(ctx context.Context, arg ConsumeChallengePara
 }
 
 const countRecentChallenges = `-- name: CountRecentChallenges :one
-SELECT count(*) FROM auth_challenges WHERE lower(email) = lower($1::text) AND created_at >= $2::timestamptz
+
+SELECT count(*)
+FROM auth_challenges
+WHERE lower(email) = lower($1::text)
+  AND created_at >= $2::timestamptz
 `
 
 type CountRecentChallengesParams struct {
@@ -40,6 +48,9 @@ type CountRecentChallengesParams struct {
 	Since time.Time
 }
 
+// ============================================================
+// Rate Limiting
+// ============================================================
 func (q *Queries) CountRecentChallenges(ctx context.Context, arg CountRecentChallengesParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countRecentChallenges, arg.Email, arg.Since)
 	var count int64
@@ -48,8 +59,10 @@ func (q *Queries) CountRecentChallenges(ctx context.Context, arg CountRecentChal
 }
 
 const countRecentFailedAttempts = `-- name: CountRecentFailedAttempts :one
-SELECT COALESCE(sum(failed_attempts), 0)::bigint FROM auth_challenges
-WHERE lower(email) = lower($1::text) AND created_at >= $2::timestamptz
+SELECT COALESCE(sum(failed_attempts), 0)::bigint
+FROM auth_challenges
+WHERE lower(email) = lower($1::text)
+  AND created_at >= $2::timestamptz
 `
 
 type CountRecentFailedAttemptsParams struct {
@@ -64,10 +77,40 @@ func (q *Queries) CountRecentFailedAttempts(ctx context.Context, arg CountRecent
 	return column_1, err
 }
 
+const countRecentGlobalChallenges = `-- name: CountRecentGlobalChallenges :one
+SELECT count(*)
+FROM auth_challenges
+WHERE created_at >= clock_timestamp()
+    - ($1::bigint * interval '1 second')
+`
+
+// Includes invalidated challenges and failed email deliveries.
+// Must execute after acquiring the global issuance lock.
+func (q *Queries) CountRecentGlobalChallenges(ctx context.Context, windowSeconds int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecentGlobalChallenges, windowSeconds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAuthChallenge = `-- name: CreateAuthChallenge :one
-INSERT INTO auth_challenges (id, email, purpose, email_change_request_id, code_mac, expires_at)
-VALUES ($1::uuid, lower($2::text), $3::text,
-        $4::uuid, $5::bytea, $6::timestamptz)
+
+INSERT INTO auth_challenges (
+    id,
+    email,
+    purpose,
+    email_change_request_id,
+    code_mac,
+    expires_at
+)
+VALUES (
+    $1::uuid,
+    lower($2::text),
+    $3::text,
+    $4::uuid,
+    $5::bytea,
+    $6::timestamptz
+)
 RETURNING id, email, purpose, email_change_request_id, code_mac, failed_attempts, expires_at, consumed_at, invalidated_at, created_at
 `
 
@@ -80,6 +123,9 @@ type CreateAuthChallengeParams struct {
 	ExpiresAt            time.Time
 }
 
+// ============================================================
+// Challenge Persistence
+// ============================================================
 func (q *Queries) CreateAuthChallenge(ctx context.Context, arg CreateAuthChallengeParams) (AuthChallenge, error) {
 	row := q.db.QueryRow(ctx, createAuthChallenge,
 		arg.ID,
@@ -106,7 +152,9 @@ func (q *Queries) CreateAuthChallenge(ctx context.Context, arg CreateAuthChallen
 }
 
 const getAuthChallenge = `-- name: GetAuthChallenge :one
-SELECT id, email, purpose, email_change_request_id, code_mac, failed_attempts, expires_at, consumed_at, invalidated_at, created_at FROM auth_challenges WHERE id = $1::uuid
+SELECT id, email, purpose, email_change_request_id, code_mac, failed_attempts, expires_at, consumed_at, invalidated_at, created_at
+FROM auth_challenges
+WHERE id = $1::uuid
 `
 
 func (q *Queries) GetAuthChallenge(ctx context.Context, id uuid.UUID) (AuthChallenge, error) {
@@ -128,8 +176,11 @@ func (q *Queries) GetAuthChallenge(ctx context.Context, id uuid.UUID) (AuthChall
 }
 
 const invalidateChallenge = `-- name: InvalidateChallenge :exec
-UPDATE auth_challenges SET invalidated_at = NOW()
-WHERE id = $1::uuid AND consumed_at IS NULL AND invalidated_at IS NULL
+UPDATE auth_challenges
+SET invalidated_at = NOW()
+WHERE id = $1::uuid
+  AND consumed_at IS NULL
+  AND invalidated_at IS NULL
 `
 
 func (q *Queries) InvalidateChallenge(ctx context.Context, id uuid.UUID) error {
@@ -138,9 +189,12 @@ func (q *Queries) InvalidateChallenge(ctx context.Context, id uuid.UUID) error {
 }
 
 const invalidatePendingEmailChange = `-- name: InvalidatePendingEmailChange :exec
-UPDATE auth_challenges SET invalidated_at = NOW()
-WHERE email_change_request_id = $1::uuid AND purpose = $2::text
-AND consumed_at IS NULL AND invalidated_at IS NULL
+UPDATE auth_challenges
+SET invalidated_at = NOW()
+WHERE email_change_request_id = $1::uuid
+  AND purpose = $2::text
+  AND consumed_at IS NULL
+  AND invalidated_at IS NULL
 `
 
 type InvalidatePendingEmailChangeParams struct {
@@ -154,19 +208,30 @@ func (q *Queries) InvalidatePendingEmailChange(ctx context.Context, arg Invalida
 }
 
 const invalidatePendingSignIn = `-- name: InvalidatePendingSignIn :exec
-UPDATE auth_challenges SET invalidated_at = NOW()
-WHERE lower(email) = lower($1::text) AND purpose = 'sign_in' AND consumed_at IS NULL AND invalidated_at IS NULL
+
+UPDATE auth_challenges
+SET invalidated_at = NOW()
+WHERE lower(email) = lower($1::text)
+  AND purpose = 'sign_in'
+  AND consumed_at IS NULL
+  AND invalidated_at IS NULL
 `
 
+// ============================================================
+// Challenge Invalidation
+// ============================================================
 func (q *Queries) InvalidatePendingSignIn(ctx context.Context, email string) error {
 	_, err := q.db.Exec(ctx, invalidatePendingSignIn, email)
 	return err
 }
 
 const lastChallengeCreatedAt = `-- name: LastChallengeCreatedAt :one
-SELECT created_at FROM auth_challenges
-WHERE lower(email) = lower($1::text) AND purpose = $2::text
-ORDER BY created_at DESC LIMIT 1
+SELECT created_at
+FROM auth_challenges
+WHERE lower(email) = lower($1::text)
+  AND purpose = $2::text
+ORDER BY created_at DESC
+LIMIT 1
 `
 
 type LastChallengeCreatedAtParams struct {
@@ -182,7 +247,10 @@ func (q *Queries) LastChallengeCreatedAt(ctx context.Context, arg LastChallengeC
 }
 
 const lockAuthChallenge = `-- name: LockAuthChallenge :one
-SELECT id, email, purpose, email_change_request_id, code_mac, failed_attempts, expires_at, consumed_at, invalidated_at, created_at FROM auth_challenges WHERE id = $1::uuid FOR UPDATE
+SELECT id, email, purpose, email_change_request_id, code_mac, failed_attempts, expires_at, consumed_at, invalidated_at, created_at
+FROM auth_challenges
+WHERE id = $1::uuid
+FOR UPDATE
 `
 
 func (q *Queries) LockAuthChallenge(ctx context.Context, id uuid.UUID) (AuthChallenge, error) {
@@ -204,18 +272,43 @@ func (q *Queries) LockAuthChallenge(ctx context.Context, id uuid.UUID) (AuthChal
 }
 
 const lockAuthEmail = `-- name: LockAuthEmail :exec
-SELECT pg_advisory_xact_lock(hashtextextended('cardwise:auth:' || $1::text, 0))
+
+SELECT pg_advisory_xact_lock(
+    hashtextextended(
+        'cardwise:auth:' || $1::text,
+        0
+    )
+)
 `
 
+// ============================================================
+// Locking
+// ============================================================
 func (q *Queries) LockAuthEmail(ctx context.Context, email string) error {
 	_, err := q.db.Exec(ctx, lockAuthEmail, email)
 	return err
 }
 
+const lockGlobalOTPIssuance = `-- name: LockGlobalOTPIssuance :exec
+SELECT pg_advisory_xact_lock(1128354372, 1)
+`
+
+// Serializes global OTP issuance across concurrent transactions.
+// Uses a separate advisory lock key space from per-email locks.
+func (q *Queries) LockGlobalOTPIssuance(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockGlobalOTPIssuance)
+	return err
+}
+
 const recordChallengeFailure = `-- name: RecordChallengeFailure :execrows
-UPDATE auth_challenges SET failed_attempts = failed_attempts + 1
-WHERE id = $1::uuid AND consumed_at IS NULL AND invalidated_at IS NULL
-AND expires_at > clock_timestamp() AND failed_attempts < $2::integer
+
+UPDATE auth_challenges
+SET failed_attempts = failed_attempts + 1
+WHERE id = $1::uuid
+  AND consumed_at IS NULL
+  AND invalidated_at IS NULL
+  AND expires_at > clock_timestamp()
+  AND failed_attempts < $2::integer
 `
 
 type RecordChallengeFailureParams struct {
@@ -223,6 +316,9 @@ type RecordChallengeFailureParams struct {
 	MaxAttempts int32
 }
 
+// ============================================================
+// Challenge Verification
+// ============================================================
 func (q *Queries) RecordChallengeFailure(ctx context.Context, arg RecordChallengeFailureParams) (int64, error) {
 	result, err := q.db.Exec(ctx, recordChallengeFailure, arg.ID, arg.MaxAttempts)
 	if err != nil {

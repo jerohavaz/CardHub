@@ -23,12 +23,11 @@ func (s *Store) WithinTx(ctx context.Context, fn func(service.Repositories) erro
 
 type adapter struct {
 	q    *db.Queries
-	conn db.DBTX
 	inTx bool
 }
 
 func repositories(conn db.DBTX, inTx bool) service.Repositories {
-	a := adapter{q: db.New(conn), conn: conn, inTx: inTx}
+	a := adapter{q: db.New(conn), inTx: inTx}
 	return service.Repositories{
 		Users:        &UserRepository{a},
 		Sessions:     &SessionRepository{a},
