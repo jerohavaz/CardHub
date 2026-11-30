@@ -13,9 +13,15 @@ import (
 )
 
 const authorizeEmailChange = `-- name: AuthorizeEmailChange :execrows
-UPDATE email_change_requests SET authorized_at = clock_timestamp()
-WHERE id = $1::uuid AND user_id = $2::uuid AND authorized_at IS NULL
-AND completed_at IS NULL AND cancelled_at IS NULL AND expires_at > clock_timestamp()
+
+UPDATE email_change_requests
+SET authorized_at = clock_timestamp()
+WHERE id = $1::uuid
+  AND user_id = $2::uuid
+  AND authorized_at IS NULL
+  AND completed_at IS NULL
+  AND cancelled_at IS NULL
+  AND expires_at > clock_timestamp()
 `
 
 type AuthorizeEmailChangeParams struct {
@@ -23,6 +29,11 @@ type AuthorizeEmailChangeParams struct {
 	UserID uuid.UUID
 }
 
+// ============================================================
+// Request Authorization
+// ============================================================
+// Authorizes a pending request after verification of the
+// current email address. Authorization is single-use.
 func (q *Queries) AuthorizeEmailChange(ctx context.Context, arg AuthorizeEmailChangeParams) (int64, error) {
 	result, err := q.db.Exec(ctx, authorizeEmailChange, arg.ID, arg.UserID)
 	if err != nil {
@@ -32,19 +43,34 @@ func (q *Queries) AuthorizeEmailChange(ctx context.Context, arg AuthorizeEmailCh
 }
 
 const cancelPendingEmailChanges = `-- name: CancelPendingEmailChanges :exec
-UPDATE email_change_requests SET cancelled_at = NOW()
-WHERE user_id = $1::uuid AND completed_at IS NULL AND cancelled_at IS NULL
+
+UPDATE email_change_requests
+SET cancelled_at = NOW()
+WHERE user_id = $1::uuid
+  AND completed_at IS NULL
+  AND cancelled_at IS NULL
 `
 
+// ============================================================
+// Request Cancellation
+// ============================================================
+// Cancels all unfinished requests for a user, including expired
+// requests, before a new email change request is created.
 func (q *Queries) CancelPendingEmailChanges(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, cancelPendingEmailChanges, userID)
 	return err
 }
 
 const completeEmailChange = `-- name: CompleteEmailChange :execrows
-UPDATE email_change_requests SET completed_at = clock_timestamp()
-WHERE id = $1::uuid AND user_id = $2::uuid AND authorized_at IS NOT NULL
-AND completed_at IS NULL AND cancelled_at IS NULL AND expires_at > clock_timestamp()
+
+UPDATE email_change_requests
+SET completed_at = clock_timestamp()
+WHERE id = $1::uuid
+  AND user_id = $2::uuid
+  AND authorized_at IS NOT NULL
+  AND completed_at IS NULL
+  AND cancelled_at IS NULL
+  AND expires_at > clock_timestamp()
 `
 
 type CompleteEmailChangeParams struct {
@@ -52,6 +78,11 @@ type CompleteEmailChangeParams struct {
 	UserID uuid.UUID
 }
 
+// ============================================================
+// Request Completion
+// ============================================================
+// Completes an authorized request after verification of the
+// new email address. Rejects expired or finalized requests.
 func (q *Queries) CompleteEmailChange(ctx context.Context, arg CompleteEmailChangeParams) (int64, error) {
 	result, err := q.db.Exec(ctx, completeEmailChange, arg.ID, arg.UserID)
 	if err != nil {
@@ -61,9 +92,22 @@ func (q *Queries) CompleteEmailChange(ctx context.Context, arg CompleteEmailChan
 }
 
 const createEmailChange = `-- name: CreateEmailChange :one
-INSERT INTO email_change_requests (user_id, current_email, new_email, expires_at)
-SELECT id, lower($1::text), lower($2::text), $3::timestamptz
-FROM users WHERE id = $4::uuid AND is_active AND lower(email) = lower($1::text)
+
+INSERT INTO email_change_requests (
+    user_id,
+    current_email,
+    new_email,
+    expires_at
+)
+SELECT
+    id,
+    lower($1::text),
+    lower($2::text),
+    $3::timestamptz
+FROM users
+WHERE id = $4::uuid
+  AND is_active
+  AND lower(email) = lower($1::text)
 RETURNING id, user_id, current_email, new_email, authorized_at, completed_at, cancelled_at, expires_at, created_at
 `
 
@@ -74,6 +118,11 @@ type CreateEmailChangeParams struct {
 	UserID       uuid.UUID
 }
 
+// ============================================================
+// Request Creation
+// ============================================================
+// Creates a request only for an active account whose current
+// email address still matches the expected address.
 func (q *Queries) CreateEmailChange(ctx context.Context, arg CreateEmailChangeParams) (EmailChangeRequest, error) {
 	row := q.db.QueryRow(ctx, createEmailChange,
 		arg.CurrentEmail,
@@ -97,9 +146,15 @@ func (q *Queries) CreateEmailChange(ctx context.Context, arg CreateEmailChangePa
 }
 
 const getEmailChange = `-- name: GetEmailChange :one
-SELECT id, user_id, current_email, new_email, authorized_at, completed_at, cancelled_at, expires_at, created_at FROM email_change_requests WHERE id = $1::uuid
+
+SELECT id, user_id, current_email, new_email, authorized_at, completed_at, cancelled_at, expires_at, created_at
+FROM email_change_requests
+WHERE id = $1::uuid
 `
 
+// ============================================================
+// Request Retrieval and Locking
+// ============================================================
 func (q *Queries) GetEmailChange(ctx context.Context, id uuid.UUID) (EmailChangeRequest, error) {
 	row := q.db.QueryRow(ctx, getEmailChange, id)
 	var i EmailChangeRequest
@@ -118,9 +173,14 @@ func (q *Queries) GetEmailChange(ctx context.Context, id uuid.UUID) (EmailChange
 }
 
 const lockEmailChange = `-- name: LockEmailChange :one
-SELECT id, user_id, current_email, new_email, authorized_at, completed_at, cancelled_at, expires_at, created_at FROM email_change_requests WHERE id = $1::uuid FOR UPDATE
+SELECT id, user_id, current_email, new_email, authorized_at, completed_at, cancelled_at, expires_at, created_at
+FROM email_change_requests
+WHERE id = $1::uuid
+FOR UPDATE
 `
 
+// Prevents concurrent modifications of the same request
+// until the surrounding transaction completes.
 func (q *Queries) LockEmailChange(ctx context.Context, id uuid.UUID) (EmailChangeRequest, error) {
 	row := q.db.QueryRow(ctx, lockEmailChange, id)
 	var i EmailChangeRequest

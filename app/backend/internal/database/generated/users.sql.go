@@ -12,8 +12,14 @@ import (
 )
 
 const claimUsername = `-- name: ClaimUsername :one
-UPDATE users SET username = $1::text, updated_at = NOW()
-WHERE id = $2::uuid AND is_active AND username IS NULL
+
+UPDATE users
+SET
+    username = $1::text,
+    updated_at = NOW()
+WHERE id = $2::uuid
+  AND is_active
+  AND username IS NULL
 RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at
 `
 
@@ -22,6 +28,11 @@ type ClaimUsernameParams struct {
 	ID       uuid.UUID
 }
 
+// ============================================================
+// Username Onboarding
+// ============================================================
+// Assigns a username during initial account onboarding.
+// Existing usernames cannot be overwritten by this operation.
 func (q *Queries) ClaimUsername(ctx context.Context, arg ClaimUsernameParams) (User, error) {
 	row := q.db.QueryRow(ctx, claimUsername, arg.Username, arg.ID)
 	var i User
@@ -38,9 +49,12 @@ func (q *Queries) ClaimUsername(ctx context.Context, arg ClaimUsernameParams) (U
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, username, is_active, email_verified_at, created_at, updated_at FROM users WHERE lower(email) = lower($1::text)
+SELECT id, email, username, is_active, email_verified_at, created_at, updated_at
+FROM users
+WHERE lower(email) = lower($1::text)
 `
 
+// Performs a case-insensitive lookup using the email index.
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
 	row := q.db.QueryRow(ctx, getUserByEmail, email)
 	var i User
@@ -57,9 +71,15 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, username, is_active, email_verified_at, created_at, updated_at FROM users WHERE id = $1::uuid
+
+SELECT id, email, username, is_active, email_verified_at, created_at, updated_at
+FROM users
+WHERE id = $1::uuid
 `
 
+// ============================================================
+// User Retrieval
+// ============================================================
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
 	var i User
@@ -76,20 +96,38 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 }
 
 const insertVerifiedUser = `-- name: InsertVerifiedUser :exec
-INSERT INTO users (email, email_verified_at)
-VALUES (lower($1::text), NOW())
+
+INSERT INTO users (
+    email,
+    email_verified_at
+)
+VALUES (
+    lower($1::text),
+    NOW()
+)
 ON CONFLICT (lower(email)) DO NOTHING
 `
 
+// ============================================================
+// Account Creation
+// ============================================================
+// Creates an account after successful email verification.
+// Existing accounts remain unchanged, allowing registration
+// and sign-in to share the same authentication flow.
 func (q *Queries) InsertVerifiedUser(ctx context.Context, email string) error {
 	_, err := q.db.Exec(ctx, insertVerifiedUser, email)
 	return err
 }
 
 const lockUserByEmail = `-- name: LockUserByEmail :one
-SELECT id, email, username, is_active, email_verified_at, created_at, updated_at FROM users WHERE lower(email) = lower($1::text) FOR UPDATE
+SELECT id, email, username, is_active, email_verified_at, created_at, updated_at
+FROM users
+WHERE lower(email) = lower($1::text)
+FOR UPDATE
 `
 
+// Locks an existing user during passwordless authentication.
+// Does not acquire a row lock when the user does not yet exist.
 func (q *Queries) LockUserByEmail(ctx context.Context, email string) (User, error) {
 	row := q.db.QueryRow(ctx, lockUserByEmail, email)
 	var i User
@@ -106,9 +144,17 @@ func (q *Queries) LockUserByEmail(ctx context.Context, email string) (User, erro
 }
 
 const lockUserByID = `-- name: LockUserByID :one
-SELECT id, email, username, is_active, email_verified_at, created_at, updated_at FROM users WHERE id = $1::uuid FOR UPDATE
+
+SELECT id, email, username, is_active, email_verified_at, created_at, updated_at
+FROM users
+WHERE id = $1::uuid
+FOR UPDATE
 `
 
+// ============================================================
+// User Locking
+// ============================================================
+// Locks an existing user before transactional account changes.
 func (q *Queries) LockUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 	row := q.db.QueryRow(ctx, lockUserByID, id)
 	var i User
@@ -125,8 +171,15 @@ func (q *Queries) LockUserByID(ctx context.Context, id uuid.UUID) (User, error) 
 }
 
 const updateUserEmail = `-- name: UpdateUserEmail :one
-UPDATE users SET email = lower($1::text), email_verified_at = NOW(), updated_at = NOW()
-WHERE id = $2::uuid AND is_active AND lower(email) = lower($3::text)
+
+UPDATE users
+SET
+    email = lower($1::text),
+    email_verified_at = NOW(),
+    updated_at = NOW()
+WHERE id = $2::uuid
+  AND is_active
+  AND lower(email) = lower($3::text)
 RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at
 `
 
@@ -136,6 +189,12 @@ type UpdateUserEmailParams struct {
 	CurrentEmail string
 }
 
+// ============================================================
+// Email Management
+// ============================================================
+// Updates the verified email address of an active account.
+// Requires the current address to match the expected value,
+// preventing stale email change requests from modifying it.
 func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) (User, error) {
 	row := q.db.QueryRow(ctx, updateUserEmail, arg.NewEmail, arg.ID, arg.CurrentEmail)
 	var i User

@@ -13,9 +13,19 @@ import (
 )
 
 const createRefreshSession = `-- name: CreateRefreshSession :execrows
-INSERT INTO refresh_sessions (user_id, token_hash, expires_at)
-SELECT id, $1::text, $2::timestamptz
-FROM users WHERE id = $3::uuid AND is_active = TRUE
+
+INSERT INTO refresh_sessions (
+    user_id,
+    token_hash,
+    expires_at
+)
+SELECT
+    id,
+    $1::text,
+    $2::timestamptz
+FROM users
+WHERE id = $3::uuid
+  AND is_active = TRUE
 `
 
 type CreateRefreshSessionParams struct {
@@ -24,6 +34,11 @@ type CreateRefreshSessionParams struct {
 	UserID    uuid.UUID
 }
 
+// ============================================================
+// Session Creation
+// ============================================================
+// Creates a refresh session only for an existing, active user.
+// Stores the token hash rather than the plaintext refresh token.
 func (q *Queries) CreateRefreshSession(ctx context.Context, arg CreateRefreshSessionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, createRefreshSession, arg.TokenHash, arg.ExpiresAt, arg.UserID)
 	if err != nil {
@@ -33,31 +48,50 @@ func (q *Queries) CreateRefreshSession(ctx context.Context, arg CreateRefreshSes
 }
 
 const revokeAllRefreshSessions = `-- name: RevokeAllRefreshSessions :exec
-UPDATE refresh_sessions SET revoked_at = NOW()
-WHERE user_id = $1::uuid AND revoked_at IS NULL
+UPDATE refresh_sessions
+SET revoked_at = NOW()
+WHERE user_id = $1::uuid
+  AND revoked_at IS NULL
 `
 
+// Revokes all non-revoked refresh sessions belonging to a user.
+// Used for global logout and completed email changes.
 func (q *Queries) RevokeAllRefreshSessions(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, revokeAllRefreshSessions, userID)
 	return err
 }
 
 const revokeRefreshSession = `-- name: RevokeRefreshSession :exec
-UPDATE refresh_sessions SET revoked_at = NOW()
-WHERE token_hash = $1::text AND revoked_at IS NULL
+
+UPDATE refresh_sessions
+SET revoked_at = NOW()
+WHERE token_hash = $1::text
+  AND revoked_at IS NULL
 `
 
+// ============================================================
+// Session Revocation
+// ============================================================
+// Revokes an individual refresh session.
+// Repeated logout requests leave the revocation time unchanged.
 func (q *Queries) RevokeRefreshSession(ctx context.Context, tokenHash string) error {
 	_, err := q.db.Exec(ctx, revokeRefreshSession, tokenHash)
 	return err
 }
 
 const rotateRefreshSession = `-- name: RotateRefreshSession :one
-UPDATE refresh_sessions AS s SET token_hash = $1::text,
-expires_at = $2::timestamptz
+
+UPDATE refresh_sessions AS s
+SET
+    token_hash = $1::text,
+    expires_at = $2::timestamptz
 FROM users AS u
-WHERE s.token_hash = $3::text AND s.user_id = u.id AND u.is_active = TRUE
-AND s.revoked_at IS NULL AND s.expires_at > NOW() AND $2::timestamptz > NOW()
+WHERE s.token_hash = $3::text
+  AND s.user_id = u.id
+  AND u.is_active = TRUE
+  AND s.revoked_at IS NULL
+  AND s.expires_at > NOW()
+  AND $2::timestamptz > NOW()
 RETURNING s.user_id
 `
 
@@ -67,6 +101,15 @@ type RotateRefreshSessionParams struct {
 	OldTokenHash string
 }
 
+// ============================================================
+// Session Rotation
+// ============================================================
+// Atomically replaces the existing token hash and expiration.
+// Only active, unexpired and non-revoked sessions belonging
+// to active users are eligible for rotation.
+//
+// Matching the previous token hash prevents concurrent requests
+// from successfully rotating the same refresh token twice.
 func (q *Queries) RotateRefreshSession(ctx context.Context, arg RotateRefreshSessionParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, rotateRefreshSession, arg.NewTokenHash, arg.ExpiresAt, arg.OldTokenHash)
 	var user_id uuid.UUID
