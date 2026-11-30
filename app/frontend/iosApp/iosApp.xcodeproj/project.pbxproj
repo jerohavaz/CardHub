@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		45E5242978631B8845EA26C4 /* CardHub.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CardHub.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		45E5242978631B8845EA26C4 /* Cardwise.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cardwise.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -59,7 +59,7 @@
 		72D34E9A0DAA4D69408A3658 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				45E5242978631B8845EA26C4 /* CardHub.app */,
+				45E5242978631B8845EA26C4 /* Cardwise.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -87,7 +87,7 @@
 			packageProductDependencies = (
 			);
 			productName = iosApp;
-			productReference = 45E5242978631B8845EA26C4 /* CardHub.app */;
+			productReference = 45E5242978631B8845EA26C4 /* Cardwise.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */

@@ -20,11 +20,11 @@ dependencies {
 }
 
 android {
-    namespace = "de.mse.cardhub"
+    namespace = "cardwise"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "de.mse.cardhub"
+        applicationId = "de.mse.cardwise"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
