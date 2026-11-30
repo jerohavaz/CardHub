@@ -1,0 +1,108 @@
+package identityhttp
+
+import (
+	"context"
+	"net/http"
+
+	"cardhub/backend/internal/api/middleware"
+	identity "cardhub/backend/internal/identity/service"
+
+	"github.com/danielgtaylor/huma/v2"
+	"go.uber.org/zap"
+)
+
+type emailChangeInput struct {
+	Body struct {
+		NewEmail string `json:"new_email" format:"email" maxLength:"254"`
+	}
+}
+type emailChangeOutput struct {
+	Body struct {
+		EmailChangeRequestID string `json:"email_change_request_id"`
+		ChallengeID          string `json:"challenge_id"`
+		ExpiresIn            int32  `json:"expires_in"`
+		ResendAfter          int32  `json:"resend_after"`
+	}
+}
+type emailChangeCodeInput struct {
+	Body struct {
+		EmailChangeRequestID string `json:"email_change_request_id" format:"uuid"`
+		ChallengeID          string `json:"challenge_id" format:"uuid"`
+		Code                 string `json:"code" pattern:"^[0-9]{6}$"`
+	}
+}
+
+func registerEmailChange(h huma.API, svc *identity.Service, logger *zap.Logger) {
+
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID:   "request-email-change",
+		Method:        http.MethodPost,
+		Path:          "/v1/users/me/email-change",
+		Summary:       "Request email address change",
+		Tags:          []string{"Account Security"},
+		DefaultStatus: 202,
+		Errors:        []int{400, 401, 403, 404, 408, 409, 429, 500, 503, 504},
+	}), func(ctx context.Context, in *emailChangeInput) (*emailChangeOutput, error) {
+		userID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, emailTimeout)
+		defer cancel()
+		result, err := svc.RequestEmailChange(ctx, userID, in.Body.NewEmail)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		out := &emailChangeOutput{}
+		out.Body.EmailChangeRequestID = result.EmailChangeRequestID
+		out.Body.ChallengeID = result.ChallengeID
+		out.Body.ExpiresIn = result.ExpiresIn
+		out.Body.ResendAfter = result.ResendAfter
+		return out, nil
+	})
+
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID:   "authorize-email-change",
+		Method:        http.MethodPost,
+		Path:          "/v1/users/me/email-change/authorize",
+		Summary:       "Verify current email and send new code",
+		Tags:          []string{"Account Security"},
+		DefaultStatus: 200,
+		Errors:        []int{400, 401, 403, 404, 408, 409, 429, 500, 503, 504},
+	}), func(ctx context.Context, in *emailChangeCodeInput) (*challengeOutput, error) {
+		userID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, emailTimeout)
+		defer cancel()
+		result, err := svc.AuthorizeEmailChange(ctx, userID, in.Body.EmailChangeRequestID, in.Body.ChallengeID, in.Body.Code)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		return &challengeOutput{Body: challengeBody{ChallengeID: result.ChallengeID, ExpiresIn: result.ExpiresIn, ResendAfter: result.ResendAfter}}, nil
+	})
+
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID:   "confirm-email-change",
+		Method:        http.MethodPost,
+		Path:          "/v1/users/me/email-change/confirm",
+		Summary:       "Verify new email and complete change",
+		Tags:          []string{"Account Security"},
+		DefaultStatus: 204,
+		Errors:        []int{400, 401, 403, 404, 408, 409, 429, 500, 503, 504},
+	}), func(ctx context.Context, in *emailChangeCodeInput) (*struct{}, error) {
+		userID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, emailTimeout)
+		defer cancel()
+		err = svc.ConfirmEmailChange(ctx, userID, in.Body.EmailChangeRequestID, in.Body.ChallengeID, in.Body.Code)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		return &struct{}{}, nil
+	})
+
+}
