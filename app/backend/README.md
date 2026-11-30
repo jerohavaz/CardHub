@@ -1,40 +1,184 @@
-# Cardwise backend
+# Cardwise Backend
 
-A modular Go monolith using Chi, Huma, PostgreSQL, pgx, sqlc, Goose and Zap.
+A modular Go monolith using Chi, Huma, PostgreSQL, pgx, sqlc, Goose, and Zap.
 
-## Commands
+## Requirements
 
-- `cardwise serve`: validate configuration and start the HTTP API.
-- `cardwise migrate`: apply embedded Goose migrations.
-- `cardwise init`: create or validate the persistent Ed25519 signing key.
+- Go 1.27+
+- Docker with Docker Compose 5.3.0+
+- GNU Make
+- golangci-lint v2.14.0
 
-## Development
+Install golangci-lint:
 
-Copy `.env.example` to `.env` and set your credentials and a random 32-byte OTP secret (`openssl rand -hex 32`). Development simulates emails in logs; production uses SMTP. Do not expose development logs publicly.
+```sh
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
+```
 
-Run `make up` with Docker Compose 5.3.0 or later. Provisioning uses `pre_start`, and the application mounts its signing key read-only. Traefik is managed externally. The default published port is loopback-only; keep the backend inaccessible from the public internet except through the configured reverse proxy. Configure IP rate limits and request-body limits there.
+Ensure `$(go env GOPATH)/bin` is available in your `PATH`.
 
-The committed sqlc output is used directly by builds. Run `make generate` after changing query or schema definitions, and `make tidy` when dependencies change. CI checks generated output for drift. `make build`, `make fmt-check`, `make vet` and `make test` are independent commands. Set `TEST_DATABASE_URL` to a disposable PostgreSQL database for `make test-integration` or `make test-race`. Integration tests create and drop isolated schemas.
+sqlc is version-pinned in the Makefile and does not require a separate installation.
 
-## Organization
+## Getting Started
 
-- `cmd/cardwise`: lifecycle and dependency wiring.
-- `internal/api`: HTTP router, middleware, server and shared response errors.
-- `internal/identity`: authentication, onboarding, sessions, email changes, mailer and persistence.
-- `internal/example`: small reference domain using generated queries directly.
-- `internal/database`: connection pool, transaction helper, queries and committed sqlc output.
-- `internal/integration`: real database and HTTP tests, with captured email and targeted failure injection.
-- `internal/token`, `internal/config`, `internal/logging`: shared infrastructure.
-- `migrations`: embedded Goose SQL and sqlc schema inputs.
+Copy the environment configuration:
 
-Identity enforces per-email issuance and failure limits plus a global limit of 120 OTP challenges per rolling hour. The latter counts challenge records (including failed sends), using a transaction advisory lock; it is an application-level admission limit, not a provider quota or a limit on notification emails. Its two SQL statements are kept in the persistence adapter. Existing access tokens remain valid until expiry after session revocation.
+```sh
+cp .env.example .env
+```
 
-## Identifier and timestamp types
+Generate the required OTP secret:
 
-The committed sqlc output and domain layer use `uuid.UUID`, `*uuid.UUID`, `time.Time`, `*time.Time`, and nullable strings as `*string`. HTTP handlers parse incoming UUID strings at the boundary, and JWT subjects remain strings on the wire. The verifier parses the subject before placing the typed user ID in the request context. No `pgtype` conversion helpers or custom UUID generator are needed.
+```sh
+openssl rand -hex 32
+```
 
-## Verification
+Set `AUTH_OTP_SECRET` in `.env` to the generated value and configure the remaining credentials.
 
-The supplied sqlc output, configuration, migration files, SQL query definitions, and dependency checksums are retained. The private `.env` is excluded.
+Start the backend:
 
-Local checks for this revision passed: configuration, OTP and private-key provisioning tests with the race detector; Go parsing and formatting; local package dependency graph; and archive integrity. Full compilation and PostgreSQL integration tests remain unverified: the packaging environment runs Go 1.23.2, not the required Go 1.27, and the required toolchain is unavailable locally.
+```sh
+make up
+make logs
+```
+
+The API documentation is available at [localhost:8080/docs](http://localhost:8080/docs).
+
+Development mode simulates email delivery by logging verification codes. Production uses SMTP. Never expose development logs publicly.
+
+## Application Commands
+
+| Command | Description |
+|---|---|
+| `cardwise serve` | Validate configuration and start the HTTP API |
+| `cardwise migrate` | Apply embedded Goose migrations |
+| `cardwise init` | Create or validate the persistent Ed25519 signing key |
+
+Docker Compose executes provisioning through `pre_start` hooks before starting the application.
+
+## Development Commands
+
+| Command | Description |
+|---|---|
+| `make generate` | Generate the type-safe database API using sqlc |
+| `make tidy` | Resolve and clean Go dependencies |
+| `make fmt` | Format Go source files |
+| `make fmt-check` | Check formatting |
+| `make lint` | Run linters and static analysis |
+| `make vet` | Run Go static analysis |
+| `make test` | Run unit tests |
+| `make test-integration` | Run PostgreSQL integration tests |
+| `make test-race` | Run tests with race detection |
+| `make build` | Compile the backend executable |
+| `make up` | Build and start Docker containers |
+| `make down` | Stop Docker containers |
+| `make logs` | Follow backend logs |
+
+Generated sqlc files are committed to version control. Run `make generate` whenever SQL queries or database schemas change.
+
+Formatting uses gofumpt, goimports, and golines with a target line length of 100 columns. Generated files are excluded from formatting and linting.
+
+## Testing
+
+Run unit tests:
+
+```sh
+make test
+```
+
+Start a temporary PostgreSQL database for integration testing:
+
+```sh
+docker run --rm -d \
+  --name cardwise-test-db \
+  -e POSTGRES_DB=cardwise_test \
+  -e POSTGRES_USER=cardwise \
+  -e POSTGRES_PASSWORD=test-only \
+  -p 127.0.0.1:5433:5432 \
+  postgres:18.6-alpine
+```
+
+Configure the test database connection:
+
+```sh
+export TEST_DATABASE_URL="postgres://cardwise:test-only@localhost:5433/cardwise_test?sslmode=disable"
+```
+
+Once PostgreSQL is ready, run:
+
+```sh
+make test-integration
+make test-race
+```
+
+Integration tests automatically apply migrations and create and remove isolated database schemas.
+
+Stop and remove the temporary database:
+
+```sh
+docker stop cardwise-test-db
+```
+
+CI verifies generated code, formatting, dependency integrity, linting, unit tests, PostgreSQL integration tests, and compilation.
+
+## Project Structure
+
+```text
+backend/
+├── cmd/cardwise/           # Lifecycle commands and dependency wiring
+├── internal/
+│   ├── api/                # HTTP routing, middleware, and responses
+│   ├── config/             # Environment configuration
+│   ├── database/           # Connection pool, transactions, and sqlc
+│   ├── identity/           # Authentication, accounts, and sessions
+│   ├── example/            # Reference domain
+│   ├── integration/        # PostgreSQL and HTTP integration tests
+│   ├── token/              # JWT signing, verification, and keys
+│   └── logging/            # Structured logging
+├── migrations/             # Embedded Goose migrations
+├── .golangci.yaml
+├── .env.example
+├── compose.yaml
+├── Dockerfile
+├── Makefile
+├── sqlc.yaml
+├── go.mod
+└── go.sum
+```
+
+## Database
+
+Database access uses pgx and sqlc-generated queries. SQL definitions are organized by domain under `internal/database/queries`.
+
+Domain models and generated database models use consistent Go types:
+
+- `uuid.UUID` and `*uuid.UUID` for identifiers.
+- `time.Time` and `*time.Time` for timestamps.
+- `*string` for nullable strings.
+
+External identifiers are parsed at the HTTP boundary. JWT subjects remain strings.
+
+## Authentication
+
+Identity provides passwordless email authentication, username onboarding, rotating refresh sessions, and two-step email changes.
+
+OTP issuance is protected by resend cooldowns, verification attempt limits, per-email rate limits, and a global budget of 120 challenges per rolling hour.
+
+PostgreSQL transactions, row locks, and advisory locks protect concurrent authentication operations. The global budget counts issued challenges, including failed email deliveries, rather than actual SMTP deliveries.
+
+Revoking refresh sessions does not invalidate previously issued access tokens before their expiration.
+
+## Deployment
+
+The backend runs as a single non-root application container with a read-only filesystem and persistent Ed25519 signing-key storage.
+
+Traefik is managed externally and is responsible for:
+
+- TLS termination
+- Reverse proxying
+- IP-based rate limiting
+- Request-body limits
+
+Keep the backend inaccessible from the public internet except through the configured reverse proxy.
+
+Never commit `.env`, private signing keys, or production credentials.
