@@ -1,0 +1,19 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema:
+      - migrations/example
+      - migrations/identity
+    queries:
+      - internal/database/queries/example
+      - internal/database/queries/identity
+    gen:
+      go:
+        package: db
+        out: internal/database/generated
+        sql_package: pgx/v5
+        emit_interface: false
+        emit_empty_slices: true
+        omit_unused_structs: true
+        initialisms: ["id", "mac"]
+        emit_pointers_for_null_types: false
