@@ -71,15 +71,15 @@ jobs:
           cp -R "$APP" ipa/Payload/
 
           cd ipa
-          zip -qry ../CardHub-unsigned.ipa Payload
+          zip -qry ../Cardwise-unsigned.ipa Payload
           cd ..
 
-          unzip -tq CardHub-unsigned.ipa
+          unzip -tq Cardwise-unsigned.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: CardHub-iOS
-          path: app/frontend/CardHub-unsigned.ipa
+          name: Cardwise-iOS
+          path: app/frontend/Cardwise-unsigned.ipa
           if-no-files-found: error
           retention-days: 7

@@ -1,4 +1,4 @@
-# CardHub
+# Cardwise
 
 A Pokémon card collection and trading application.
 
