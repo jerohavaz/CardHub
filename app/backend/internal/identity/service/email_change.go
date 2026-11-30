@@ -295,7 +295,12 @@ func (s *Service) ConfirmEmailChange(
 		if err := r.Challenges.Consume(ctx, c.ID, s.cfg.MaxAttempts); err != nil {
 			return err
 		}
-		if _, err := r.Users.UpdateEmail(ctx, userID, request.CurrentEmail, request.NewEmail); err != nil {
+		if _, err := r.Users.UpdateEmail(
+			ctx,
+			userID,
+			request.CurrentEmail,
+			request.NewEmail,
+		); err != nil {
 			return err
 		}
 		if err := r.EmailChanges.Complete(ctx, request.ID, userID); err != nil {

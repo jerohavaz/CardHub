@@ -91,7 +91,11 @@ func (s *Service) verifyCode(
 	}
 	// Counts attempts on challenges created in the window, so include the OTP
 	// lifetime to avoid losing recent attempts on an older challenge.
-	failed, err := r.CountRecentFailedAttempts(ctx, c.Email, now.Add(-s.cfg.RateWindow-s.cfg.OTPTTL))
+	failed, err := r.CountRecentFailedAttempts(
+		ctx,
+		c.Email,
+		now.Add(-s.cfg.RateWindow-s.cfg.OTPTTL),
+	)
 	if err != nil {
 		return nil, err
 	}

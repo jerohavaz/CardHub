@@ -18,7 +18,11 @@ type Store struct{ pool *pgxpool.Pool }
 func NewStore(pool *pgxpool.Pool) *Store            { return &Store{pool: pool} }
 func (s *Store) Repositories() service.Repositories { return repositories(s.pool, false) }
 func (s *Store) WithinTx(ctx context.Context, fn func(service.Repositories) error) error {
-	return database.WithinTx(ctx, s.pool, func(tx pgx.Tx) error { return fn(repositories(tx, true)) })
+	return database.WithinTx(
+		ctx,
+		s.pool,
+		func(tx pgx.Tx) error { return fn(repositories(tx, true)) },
+	)
 }
 
 type adapter struct {

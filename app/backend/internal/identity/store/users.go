@@ -47,7 +47,10 @@ func (r *UserRepository) GetByIDForUpdate(ctx context.Context, id uuid.UUID) (se
 }
 
 // Caller must hold the normalized email's advisory lock and have verified the OTP.
-func (r *UserRepository) GetOrCreateVerified(ctx context.Context, email string) (service.User, error) {
+func (r *UserRepository) GetOrCreateVerified(
+	ctx context.Context,
+	email string,
+) (service.User, error) {
 	if err := r.requireTx(); err != nil {
 		return service.User{}, err
 	}

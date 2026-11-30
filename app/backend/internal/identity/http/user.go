@@ -33,7 +33,6 @@ type claimUsernameOutput struct {
 }
 
 func registerUser(h huma.API, svc *identity.Service, logger *zap.Logger) {
-
 	huma.Register(h, middleware.RequireAuth(huma.Operation{
 		OperationID:   "get-me",
 		Method:        http.MethodGet,
@@ -87,5 +86,4 @@ func registerUser(h huma.API, svc *identity.Service, logger *zap.Logger) {
 		out.Body.Username = *result.Username
 		return out, nil
 	})
-
 }

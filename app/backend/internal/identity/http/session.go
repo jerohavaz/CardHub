@@ -16,17 +16,18 @@ type tokensBody struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
-type tokensOutput struct{ Body tokensBody }
-type refreshInput struct {
-	Body struct {
-		RefreshToken string `json:"refresh_token" minLength:"1" maxLength:"512"`
+type (
+	tokensOutput struct{ Body tokensBody }
+	refreshInput struct {
+		Body struct {
+			RefreshToken string `json:"refresh_token" minLength:"1" maxLength:"512"`
+		}
 	}
-}
+)
 
 type emptyInput struct{}
 
 func registerSession(h huma.API, svc *identity.Service, logger *zap.Logger) {
-
 	huma.Register(h, huma.Operation{
 		OperationID:   "refresh-token",
 		Method:        http.MethodPost,
@@ -87,5 +88,4 @@ func registerSession(h huma.API, svc *identity.Service, logger *zap.Logger) {
 		}
 		return &struct{}{}, nil
 	})
-
 }

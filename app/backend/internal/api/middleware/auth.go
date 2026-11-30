@@ -24,7 +24,8 @@ func Authenticate(verifier *token.Verifier) func(http.Handler) http.Handler {
 			w http.ResponseWriter,
 			r *http.Request,
 		) {
-			if strings.HasPrefix(r.URL.Path, "/v1/auth/") || strings.HasPrefix(r.URL.Path, "/v1/users/me") {
+			if strings.HasPrefix(r.URL.Path, "/v1/auth/") ||
+				strings.HasPrefix(r.URL.Path, "/v1/users/me") {
 				w.Header().Set("Cache-Control", "no-store")
 			}
 			if isPublic(r) {

@@ -48,5 +48,9 @@ func NewVerifier(key ed25519.PublicKey, issuer, audience string) (*Verifier, err
 	if len(key) != ed25519.PublicKeySize || issuer == "" || audience == "" {
 		return nil, errors.New("invalid JWT verifier configuration")
 	}
-	return &Verifier{publicKey: append(ed25519.PublicKey(nil), key...), issuer: issuer, audience: audience}, nil
+	return &Verifier{
+		publicKey: append(ed25519.PublicKey(nil), key...),
+		issuer:    issuer,
+		audience:  audience,
+	}, nil
 }

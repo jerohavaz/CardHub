@@ -107,5 +107,6 @@ func validRefreshToken(token string) bool {
 		return false
 	}
 	b, err := base64.RawURLEncoding.DecodeString(token)
-	return err == nil && len(b) == refreshTokenBytes && base64.RawURLEncoding.EncodeToString(b) == token
+	return err == nil && len(b) == refreshTokenBytes &&
+		base64.RawURLEncoding.EncodeToString(b) == token
 }

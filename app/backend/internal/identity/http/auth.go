@@ -22,13 +22,15 @@ type challengeBody struct {
 	ResendAfter int32  `json:"resend_after" doc:"Resend cooldown in seconds"`
 }
 
-type challengeOutput struct{ Body challengeBody }
-type verifyInput struct {
-	Body struct {
-		ChallengeID string `json:"challenge_id" format:"uuid"`
-		Code        string `json:"code" pattern:"^[0-9]{6}$"`
+type (
+	challengeOutput struct{ Body challengeBody }
+	verifyInput     struct {
+		Body struct {
+			ChallengeID string `json:"challenge_id" format:"uuid"`
+			Code        string `json:"code" pattern:"^[0-9]{6}$"`
+		}
 	}
-}
+)
 
 type verifyOutput struct {
 	Body struct {
@@ -39,7 +41,6 @@ type verifyOutput struct {
 }
 
 func registerAuth(h huma.API, svc *identity.Service, logger *zap.Logger) {
-
 	huma.Register(h, huma.Operation{
 		OperationID:   "request-auth-challenge",
 		Method:        http.MethodPost,
@@ -87,5 +88,4 @@ func registerAuth(h huma.API, svc *identity.Service, logger *zap.Logger) {
 		out.Body.OnboardingRequired = result.OnboardingRequired
 		return out, nil
 	})
-
 }

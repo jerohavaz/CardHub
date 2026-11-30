@@ -1,5 +1,5 @@
 SQLC_VERSION := v1.31.1
-.PHONY: generate tidy fmt fmt-check test test-integration test-race vet build up down logs
+.PHONY: generate tidy fmt fmt-check lint test test-integration test-race vet build up down logs
 
 generate:
 	go run github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VERSION) generate
@@ -8,10 +8,17 @@ tidy:
 	go mod tidy
 
 fmt:
-	gofmt -w cmd internal migrations
+	golangci-lint fmt
 
 fmt-check:
-	@test -z "$$(gofmt -l cmd internal migrations)" || (gofmt -l cmd internal migrations; exit 1)
+	@diff="$$(golangci-lint fmt --diff)" || exit 1; \
+	if [ -n "$$diff" ]; then \
+		printf '%s\n' "$$diff"; \
+		exit 1; \
+	fi
+
+lint:
+	golangci-lint run ./...
 
 test:
 	TEST_DATABASE_URL= go test ./...

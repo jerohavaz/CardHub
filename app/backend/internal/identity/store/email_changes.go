@@ -52,7 +52,10 @@ func (r *EmailChangeRepository) Create(
 	return emailChange(out, err)
 }
 
-func (r *EmailChangeRepository) GetByID(ctx context.Context, id uuid.UUID) (service.EmailChangeRequest, error) {
+func (r *EmailChangeRepository) GetByID(
+	ctx context.Context,
+	id uuid.UUID,
+) (service.EmailChangeRequest, error) {
 	return emailChange(r.q.GetEmailChange(ctx, id))
 }
 

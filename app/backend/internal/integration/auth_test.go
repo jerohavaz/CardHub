@@ -29,7 +29,8 @@ func TestSignInAndOnboarding(t *testing.T) {
 		t.Fatal("account created before proof or email not normalized")
 	}
 	r, err := f.svc.VerifyAuthChallenge(f.ctx, c.ChallengeID, f.mail.code)
-	if err != nil || !r.OnboardingRequired || f.count("SELECT count(*) FROM refresh_sessions") != 1 {
+	if err != nil || !r.OnboardingRequired ||
+		f.count("SELECT count(*) FROM refresh_sessions") != 1 {
 		t.Fatalf("verification failed: %v", err)
 	}
 	u, err := f.store.Repositories().Users.GetByEmail(f.ctx, "user@example.com")
@@ -78,11 +79,15 @@ func TestRollbackOnSessionFailure(t *testing.T) {
 
 func TestDisabledAccount(t *testing.T) {
 	f := setup(t)
-	f.exec("INSERT INTO users (email,is_active,email_verified_at) VALUES ($1,false,now())", testEmail)
+	f.exec(
+		"INSERT INTO users (email,is_active,email_verified_at) VALUES ($1,false,now())",
+		testEmail,
+	)
 	c := f.request(testEmail)
 	_, err := f.svc.VerifyAuthChallenge(f.ctx, c.ChallengeID, f.mail.code)
 	requireError(t, err, identity.ErrAccountDisabled)
-	if f.count("SELECT count(*) FROM refresh_sessions") != 0 || f.challenge(c.ChallengeID).ConsumedAt == nil {
+	if f.count("SELECT count(*) FROM refresh_sessions") != 0 ||
+		f.challenge(c.ChallengeID).ConsumedAt == nil {
 		t.Fatal("disabled account authenticated or code not consumed")
 	}
 }
@@ -130,7 +135,13 @@ func TestPasswordlessHTTP(t *testing.T) {
 	f := setup(t)
 	c := decode[challengeResponse](
 		t,
-		f.http(http.MethodPost, "/v1/auth/challenge", map[string]string{"email": testEmail}, "", 202),
+		f.http(
+			http.MethodPost,
+			"/v1/auth/challenge",
+			map[string]string{"email": testEmail},
+			"",
+			202,
+		),
 	)
 	if c.ID == "" || len(f.mail.code) != 6 {
 		t.Fatal("invalid challenge")

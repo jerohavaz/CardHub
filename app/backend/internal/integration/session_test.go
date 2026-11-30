@@ -37,10 +37,28 @@ func TestSessionHTTP(t *testing.T) {
 		t.Fatal("invalid rotation")
 	}
 	f.http(http.MethodPost, "/v1/auth/refresh", body, "", 401)
-	f.http(http.MethodPost, "/v1/auth/logout", map[string]string{"refresh_token": next.Refresh}, "", 204)
-	f.http(http.MethodPost, "/v1/auth/refresh", map[string]string{"refresh_token": next.Refresh}, "", 401)
+	f.http(
+		http.MethodPost,
+		"/v1/auth/logout",
+		map[string]string{"refresh_token": next.Refresh},
+		"",
+		204,
+	)
+	f.http(
+		http.MethodPost,
+		"/v1/auth/refresh",
+		map[string]string{"refresh_token": next.Refresh},
+		"",
+		401,
+	)
 	f.allowResend(testEmail)
 	_, r = f.signIn(testEmail)
 	f.http(http.MethodPost, "/v1/auth/logout-all", nil, r.AccessToken, 204)
-	f.http(http.MethodPost, "/v1/auth/refresh", map[string]string{"refresh_token": r.RefreshToken}, "", 401)
+	f.http(
+		http.MethodPost,
+		"/v1/auth/refresh",
+		map[string]string{"refresh_token": r.RefreshToken},
+		"",
+		401,
+	)
 }

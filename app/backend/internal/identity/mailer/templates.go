@@ -12,8 +12,10 @@ import (
 //go:embed templates/* assets/*
 var files embed.FS
 
-const LogoPath = "assets/logo.png"
-const LogoContentID = "cardwise-logo@cardwise"
+const (
+	LogoPath      = "assets/logo.png"
+	LogoContentID = "cardwise-logo@cardwise"
+)
 
 type CodePurpose string
 
@@ -42,9 +44,13 @@ type changedData struct {
 }
 
 var (
-	codeHTML    = template.Must(template.ParseFS(files, "templates/base.html", "templates/code.html"))
+	codeHTML = template.Must(
+		template.ParseFS(files, "templates/base.html", "templates/code.html"),
+	)
 	codeText    = texttemplate.Must(texttemplate.ParseFS(files, "templates/code.txt"))
-	changedHTML = template.Must(template.ParseFS(files, "templates/base.html", "templates/email-changed.html"))
+	changedHTML = template.Must(
+		template.ParseFS(files, "templates/base.html", "templates/email-changed.html"),
+	)
 	changedText = texttemplate.Must(texttemplate.ParseFS(files, "templates/email-changed.txt"))
 	sixDigits   = regexp.MustCompile(`^[0-9]{6}$`)
 )
@@ -103,5 +109,10 @@ func render(
 	if err := textT.ExecuteTemplate(&textBody, textName, data); err != nil {
 		return RenderedEmail{}, fmt.Errorf("render text: %w", err)
 	}
-	return RenderedEmail{Subject: subject, HTML: htmlBody.String(), Text: textBody.String(), HasLogo: logo}, nil
+	return RenderedEmail{
+		Subject: subject,
+		HTML:    htmlBody.String(),
+		Text:    textBody.String(),
+		HasLogo: logo,
+	}, nil
 }

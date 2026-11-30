@@ -17,7 +17,6 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 
 	cfg.MaxConns = 5
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-
 	if err != nil {
 		return nil, fmt.Errorf("create postgres pool: %w", err)
 	}

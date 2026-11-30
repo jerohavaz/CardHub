@@ -97,7 +97,15 @@ func TestGlobalChallengeBudget(t *testing.T) {
 		int64(f.count("SELECT count(*) FROM auth_challenges")) != f.cfg.MaxRequestsGlobal {
 		t.Fatal("global budget not enforced atomically")
 	}
-	f.http(http.MethodPost, "/v1/auth/challenge", map[string]string{"email": "blocked@example.com"}, "", 429)
-	f.exec("UPDATE auth_challenges SET created_at=now()-interval '2 hours' WHERE email LIKE 'budget-%'")
+	f.http(
+		http.MethodPost,
+		"/v1/auth/challenge",
+		map[string]string{"email": "blocked@example.com"},
+		"",
+		429,
+	)
+	f.exec(
+		"UPDATE auth_challenges SET created_at=now()-interval '2 hours' WHERE email LIKE 'budget-%'",
+	)
 	f.request("after-window@example.com")
 }

@@ -17,7 +17,12 @@ type UserRepository interface {
 }
 
 type SessionRepository interface {
-	CreateSession(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
+	CreateSession(
+		ctx context.Context,
+		userID uuid.UUID,
+		tokenHash string,
+		expiresAt time.Time,
+	) error
 	RotateSession(
 		ctx context.Context,
 		oldTokenHash, newTokenHash string,
@@ -37,7 +42,11 @@ type ChallengeRepository interface {
 	CountRecentFailedAttempts(ctx context.Context, email string, since time.Time) (int64, error)
 	LastRequestedAt(ctx context.Context, email string, purpose ChallengePurpose) (*time.Time, error)
 	InvalidatePendingSignIn(ctx context.Context, email string) error
-	InvalidatePendingEmailChange(ctx context.Context, requestID uuid.UUID, purpose ChallengePurpose) error
+	InvalidatePendingEmailChange(
+		ctx context.Context,
+		requestID uuid.UUID,
+		purpose ChallengePurpose,
+	) error
 	Invalidate(ctx context.Context, id uuid.UUID) error
 	RecordFailure(ctx context.Context, id uuid.UUID, maxAttempts int) error
 	Consume(ctx context.Context, id uuid.UUID, maxAttempts int) error

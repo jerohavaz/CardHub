@@ -22,7 +22,11 @@ func (s *Service) GetMe(ctx context.Context, userID uuid.UUID) (User, error) {
 	return user, nil
 }
 
-func (s *Service) ClaimUsername(ctx context.Context, userID uuid.UUID, username string) (User, error) {
+func (s *Service) ClaimUsername(
+	ctx context.Context,
+	userID uuid.UUID,
+	username string,
+) (User, error) {
 	if userID == uuid.Nil {
 		return User{}, ErrInvalidID
 	}

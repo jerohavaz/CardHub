@@ -43,7 +43,7 @@ func EnsurePrivateKey(path string) (bool, error) {
 		return false, err
 	}
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return false, err
 	}
 	_, privateKey, err := ed25519.GenerateKey(rand.Reader)
@@ -60,7 +60,7 @@ func EnsurePrivateKey(path string) (bool, error) {
 	}
 	defer os.Remove(f.Name())
 	defer f.Close()
-	if err := f.Chmod(0600); err != nil {
+	if err := f.Chmod(0o600); err != nil {
 		return false, err
 	}
 	if err := pem.Encode(f, &pem.Block{Type: "PRIVATE KEY", Bytes: der}); err != nil {

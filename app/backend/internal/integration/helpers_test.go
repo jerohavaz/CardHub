@@ -72,7 +72,12 @@ func (f *fixture) signIn(email string) (identity.User, identity.AuthResult) {
 	return u, r
 }
 
-func (f *fixture) http(method, path string, body any, access string, want int) *httptest.ResponseRecorder {
+func (f *fixture) http(
+	method, path string,
+	body any,
+	access string,
+	want int,
+) *httptest.ResponseRecorder {
 	f.t.Helper()
 	var payload string
 	if body != nil {
@@ -146,11 +151,19 @@ func (m *captureMailer) SendSignInCode(_ context.Context, email, code string, _ 
 	return m.send(email, code, identity.PurposeSignIn)
 }
 
-func (m *captureMailer) SendEmailChangeAuthorizationCode(_ context.Context, email, code string, _ int) error {
+func (m *captureMailer) SendEmailChangeAuthorizationCode(
+	_ context.Context,
+	email, code string,
+	_ int,
+) error {
 	return m.send(email, code, identity.PurposeAuthorizeEmailChange)
 }
 
-func (m *captureMailer) SendNewEmailVerificationCode(_ context.Context, email, code string, _ int) error {
+func (m *captureMailer) SendNewEmailVerificationCode(
+	_ context.Context,
+	email, code string,
+	_ int,
+) error {
 	return m.send(email, code, identity.PurposeVerifyNewEmail)
 }
 

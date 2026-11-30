@@ -35,7 +35,6 @@ type emailChangeCodeInput struct {
 }
 
 func registerEmailChange(h huma.API, svc *identity.Service, logger *zap.Logger) {
-
 	huma.Register(h, middleware.RequireAuth(huma.Operation{
 		OperationID:   "request-email-change",
 		Method:        http.MethodPost,
@@ -126,5 +125,4 @@ func registerEmailChange(h huma.API, svc *identity.Service, logger *zap.Logger) 
 		}
 		return &struct{}{}, nil
 	})
-
 }

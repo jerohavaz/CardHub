@@ -87,17 +87,32 @@ func TestExampleHTTP(t *testing.T) {
 	}
 	e := decode[exampleResponse](
 		t,
-		f.http(http.MethodPost, "/v1/examples", map[string]string{"name": "  Pikachu  "}, r.AccessToken, 201),
+		f.http(
+			http.MethodPost,
+			"/v1/examples",
+			map[string]string{"name": "  Pikachu  "},
+			r.AccessToken,
+			201,
+		),
 	)
 	if e.ID == "" || e.Name != "Pikachu" {
 		t.Fatal("invalid example response")
 	}
-	got := decode[exampleResponse](t, f.http(http.MethodGet, "/v1/examples/"+e.ID, nil, r.AccessToken, 200))
+	got := decode[exampleResponse](
+		t,
+		f.http(http.MethodGet, "/v1/examples/"+e.ID, nil, r.AccessToken, 200),
+	)
 	if got != e {
 		t.Fatal("example did not persist")
 	}
 	f.http(http.MethodGet, "/v1/examples/not-a-uuid", nil, r.AccessToken, 400)
-	f.http(http.MethodGet, "/v1/examples/123e4567-e89b-12d3-a456-426614174000", nil, r.AccessToken, 404)
+	f.http(
+		http.MethodGet,
+		"/v1/examples/123e4567-e89b-12d3-a456-426614174000",
+		nil,
+		r.AccessToken,
+		404,
+	)
 	f.http(http.MethodPost, "/v1/examples", map[string]string{"name": "  "}, r.AccessToken, 400)
 	f.http(
 		http.MethodPost,

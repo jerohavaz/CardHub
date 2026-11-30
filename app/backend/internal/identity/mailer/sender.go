@@ -10,8 +10,16 @@ import (
 // Authentication services can depend on this interface rather than a transport.
 type Sender interface {
 	SendSignInCode(ctx context.Context, recipient, code string, expiresInMinutes int) error
-	SendEmailChangeAuthorizationCode(ctx context.Context, recipient, code string, expiresInMinutes int) error
-	SendNewEmailVerificationCode(ctx context.Context, recipient, code string, expiresInMinutes int) error
+	SendEmailChangeAuthorizationCode(
+		ctx context.Context,
+		recipient, code string,
+		expiresInMinutes int,
+	) error
+	SendNewEmailVerificationCode(
+		ctx context.Context,
+		recipient, code string,
+		expiresInMinutes int,
+	) error
 	SendEmailChanged(ctx context.Context, previousEmail string) error
 }
 

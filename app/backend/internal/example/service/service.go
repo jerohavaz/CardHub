@@ -13,9 +13,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-var ErrNotFound = errors.New("example not found")
-var ErrInvalidName = errors.New("name must be 1-120 characters")
-var ErrInvalidID = errors.New("invalid example UUID")
+var (
+	ErrNotFound    = errors.New("example not found")
+	ErrInvalidName = errors.New("name must be 1-120 characters")
+	ErrInvalidID   = errors.New("invalid example UUID")
+)
 
 type Example struct {
 	ID   uuid.UUID

@@ -97,7 +97,13 @@ func TestEmailChangeFailurePersists(t *testing.T) {
 		f.mail.changed != testEmail {
 		t.Fatal("email change incomplete")
 	}
-	err = f.svc.ConfirmEmailChange(f.ctx, u.ID, change.EmailChangeRequestID, next.ChallengeID, f.mail.code)
+	err = f.svc.ConfirmEmailChange(
+		f.ctx,
+		u.ID,
+		change.EmailChangeRequestID,
+		next.ChallengeID,
+		f.mail.code,
+	)
 	requireError(t, err, identity.ErrInvalidEmailChange)
 }
 
@@ -142,5 +148,11 @@ func TestEmailChangeHTTP(t *testing.T) {
 	if u.Email != newEmail {
 		t.Fatal("email not changed")
 	}
-	f.http(http.MethodPost, "/v1/auth/refresh", map[string]string{"refresh_token": r.RefreshToken}, "", 401)
+	f.http(
+		http.MethodPost,
+		"/v1/auth/refresh",
+		map[string]string{"refresh_token": r.RefreshToken},
+		"",
+		401,
+	)
 }

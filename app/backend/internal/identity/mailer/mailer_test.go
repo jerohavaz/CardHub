@@ -116,7 +116,15 @@ func TestDevelopmentMailerRejectsInvalidInput(t *testing.T) {
 	m := NewDevelopmentMailer(zap.New(core))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := m.SendSignInCode(ctx, "user@example.com", "004281", 10); !errors.Is(err, context.Canceled) {
+	if err := m.SendSignInCode(
+		ctx,
+		"user@example.com",
+		"004281",
+		10,
+	); !errors.Is(
+		err,
+		context.Canceled,
+	) {
 		t.Fatalf("expected cancellation, got %v", err)
 	}
 	for _, input := range []struct {

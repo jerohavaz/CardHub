@@ -87,7 +87,11 @@ func New(cfg config.SMTPConfig) (*Mailer, error) {
 }
 
 // SendSignInCode sends the unified registration/login challenge.
-func (m *Mailer) SendSignInCode(ctx context.Context, recipient, code string, expiresInMinutes int) error {
+func (m *Mailer) SendSignInCode(
+	ctx context.Context,
+	recipient, code string,
+	expiresInMinutes int,
+) error {
 	return m.sendCode(ctx, recipient, SignIn, code, expiresInMinutes)
 }
 

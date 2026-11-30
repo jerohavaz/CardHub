@@ -31,7 +31,7 @@ func TestEnsurePrivateKeyPreservesKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0600 {
+	if info.Mode().Perm() != 0o600 {
 		t.Fatalf("key permissions: %o", info.Mode().Perm())
 	}
 	if _, err := readPrivateKey(path); err != nil {
@@ -68,7 +68,7 @@ func TestEnsurePrivateKeyConcurrent(t *testing.T) {
 func TestEnsurePrivateKeyRejectsCorruptKey(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "jwt.pem")
 	data := []byte("invalid key")
-	if err := os.WriteFile(path, data, 0600); err != nil {
+	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := EnsurePrivateKey(path); err == nil {
