@@ -3,7 +3,6 @@ package cardwise.designsystem.icons
 import cardwise.designsystem.theme.CardwiseTheme
 import cardwise.designsystem.components.PreviewContainer
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.layout.size
@@ -72,7 +71,6 @@ fun IconImage(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Preview
 @Composable
 private fun IconsPreview() = PreviewContainer {
