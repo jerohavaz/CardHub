@@ -10,30 +10,56 @@ on:
       - "app/backend/**"
       - ".github/workflows/backend.yml"
 
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: app/backend
-
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_DB: cardwise_test
+          POSTGRES_USER: cardwise
+          POSTGRES_PASSWORD: test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cardwise -d cardwise_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://cardwise:test-only@localhost:5432/cardwise_test?sslmode=disable
+      GOFLAGS: -mod=readonly
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-go@v6
         with:
           go-version: "1.27.3"
           cache: true
-          cache-dependency-path: |
-            app/backend/foundation/go.sum
-            app/backend/protocol/go.sum
-            app/backend/service-example/go.sum
-            app/backend/gateway/go.sum
-            app/backend/identity/go.sum
-
+          cache-dependency-path: app/backend/go.sum
+      - name: Verify generated queries
+        run: |
+          make generate
+          git diff --exit-code -- internal/database/generated
+          test -z "$(git ls-files --others --exclude-standard -- internal/database/generated)"
       - name: Check formatting
         run: make fmt-check
-
-      - name: Run unit tests
-        run: make test
+      - name: Verify dependencies
+        run: go mod verify
+      - name: Static analysis
+        run: make vet
+      - name: Unit and PostgreSQL integration tests
+        run: make test-race
+      - name: Build backend
+        run: make build
