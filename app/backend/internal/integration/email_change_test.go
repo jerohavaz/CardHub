@@ -22,9 +22,16 @@ func TestEmailChange(t *testing.T) {
 	}
 	_, err = f.svc.VerifyAuthChallenge(f.ctx, change.ChallengeID, f.mail.code)
 	requireError(t, err, identity.ErrInvalidChallenge)
-	_, err = f.svc.AuthorizeEmailChange(f.ctx, other.ID, change.EmailChangeRequestID, change.ChallengeID, f.mail.code)
+	_, err = f.svc.AuthorizeEmailChange(
+		f.ctx,
+		other.ID,
+		change.EmailChangeRequestID,
+		change.ChallengeID,
+		f.mail.code,
+	)
 	requireError(t, err, identity.ErrInvalidEmailChange)
 }
+
 func TestEmailChangeFailurePersists(t *testing.T) {
 	f := setup(t)
 	u, _ := f.signIn(testEmail)
@@ -32,19 +39,37 @@ func TestEmailChangeFailurePersists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.svc.AuthorizeEmailChange(f.ctx, u.ID, change.EmailChangeRequestID, change.ChallengeID, wrongCode(f.mail.code))
+	_, err = f.svc.AuthorizeEmailChange(
+		f.ctx,
+		u.ID,
+		change.EmailChangeRequestID,
+		change.ChallengeID,
+		wrongCode(f.mail.code),
+	)
 	requireError(t, err, identity.ErrInvalidChallenge)
 	if f.challenge(change.ChallengeID).FailedAttempts != 1 {
 		t.Fatal("authorization failure not persisted")
 	}
-	next, err := f.svc.AuthorizeEmailChange(f.ctx, u.ID, change.EmailChangeRequestID, change.ChallengeID, f.mail.code)
+	next, err := f.svc.AuthorizeEmailChange(
+		f.ctx,
+		u.ID,
+		change.EmailChangeRequestID,
+		change.ChallengeID,
+		f.mail.code,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if f.mail.email != newEmail || f.mail.purpose != identity.PurposeVerifyNewEmail {
 		t.Fatal("wrong new address delivery")
 	}
-	err = f.svc.ConfirmEmailChange(f.ctx, u.ID, change.EmailChangeRequestID, next.ChallengeID, wrongCode(f.mail.code))
+	err = f.svc.ConfirmEmailChange(
+		f.ctx,
+		u.ID,
+		change.EmailChangeRequestID,
+		next.ChallengeID,
+		wrongCode(f.mail.code),
+	)
 	requireError(t, err, identity.ErrInvalidChallenge)
 	current, err := f.svc.GetMe(f.ctx, u.ID)
 	if err != nil {
@@ -54,31 +79,56 @@ func TestEmailChangeFailurePersists(t *testing.T) {
 		t.Fatal("confirmation failure incorrectly handled")
 	}
 	f.mail.failNotify = true
-	if err = f.svc.ConfirmEmailChange(f.ctx, u.ID, change.EmailChangeRequestID, next.ChallengeID, f.mail.code); err != nil {
+	if err = f.svc.ConfirmEmailChange(
+		f.ctx,
+		u.ID,
+		change.EmailChangeRequestID,
+		next.ChallengeID,
+		f.mail.code,
+	); err != nil {
 		t.Fatal(err)
 	}
 	current, err = f.svc.GetMe(f.ctx, u.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current.Email != newEmail || f.count("SELECT count(*) FROM refresh_sessions WHERE revoked_at IS NULL") != 0 || f.mail.changed != testEmail {
+	if current.Email != newEmail ||
+		f.count("SELECT count(*) FROM refresh_sessions WHERE revoked_at IS NULL") != 0 ||
+		f.mail.changed != testEmail {
 		t.Fatal("email change incomplete")
 	}
 	err = f.svc.ConfirmEmailChange(f.ctx, u.ID, change.EmailChangeRequestID, next.ChallengeID, f.mail.code)
 	requireError(t, err, identity.ErrInvalidEmailChange)
 }
+
 func TestEmailChangeHTTP(t *testing.T) {
 	f := setup(t)
 	_, r := f.signIn(testEmail)
 	change := decode[struct {
 		RequestID string `json:"email_change_request_id"`
 		ID        string `json:"challenge_id"`
-	}](t, f.http(http.MethodPost, "/v1/users/me/email-change", map[string]string{"new_email": newEmail}, r.AccessToken, 202))
+	}](
+		t,
+		f.http(
+			http.MethodPost,
+			"/v1/users/me/email-change",
+			map[string]string{"new_email": newEmail},
+			r.AccessToken,
+			202,
+		),
+	)
 	if change.RequestID == "" || change.ID == "" {
 		t.Fatal("missing change challenge")
 	}
-	body := map[string]string{"email_change_request_id": change.RequestID, "challenge_id": change.ID, "code": f.mail.code}
-	next := decode[challengeResponse](t, f.http(http.MethodPost, "/v1/users/me/email-change/authorize", body, r.AccessToken, 200))
+	body := map[string]string{
+		"email_change_request_id": change.RequestID,
+		"challenge_id":            change.ID,
+		"code":                    f.mail.code,
+	}
+	next := decode[challengeResponse](
+		t,
+		f.http(http.MethodPost, "/v1/users/me/email-change/authorize", body, r.AccessToken, 200),
+	)
 	if next.ID == "" {
 		t.Fatal("missing second challenge")
 	}

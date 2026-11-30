@@ -22,6 +22,7 @@ func TestFailedAttemptsPersist(t *testing.T) {
 	_, err := f.svc.VerifyAuthChallenge(f.ctx, c.ChallengeID, f.mail.code)
 	requireError(t, err, identity.ErrInvalidChallenge)
 }
+
 func TestResendExpiryAndDeliveryFailure(t *testing.T) {
 	f := setup(t)
 	c := f.request(testEmail)
@@ -33,7 +34,10 @@ func TestResendExpiryAndDeliveryFailure(t *testing.T) {
 	_, err = f.svc.VerifyAuthChallenge(f.ctx, c.ChallengeID, oldCode)
 	requireError(t, err, identity.ErrInvalidChallenge)
 	// Keep the database expiry constraint valid while aging the challenge.
-	f.exec("UPDATE auth_challenges SET created_at=now()-interval '12 minutes', expires_at=now()-interval '1 minute' WHERE id::text=$1", next.ChallengeID)
+	f.exec(
+		"UPDATE auth_challenges SET created_at=now()-interval '12 minutes', expires_at=now()-interval '1 minute' WHERE id=$1",
+		next.ChallengeID,
+	)
 	_, err = f.svc.VerifyAuthChallenge(f.ctx, next.ChallengeID, f.mail.code)
 	requireError(t, err, identity.ErrInvalidChallenge)
 	f.allowResend(testEmail)
@@ -43,6 +47,7 @@ func TestResendExpiryAndDeliveryFailure(t *testing.T) {
 		t.Fatal("failed send left an active challenge")
 	}
 }
+
 func TestLimitsAcrossChallenges(t *testing.T) {
 	f := setup(t)
 	for i := 0; i < 3; i++ {
@@ -87,7 +92,9 @@ func TestGlobalChallengeBudget(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if successes != 1 || limited != 1 || int64(f.count("SELECT count(*) FROM auth_challenges")) != f.cfg.MaxRequestsGlobal {
+	if successes != 1 ||
+		limited != 1 ||
+		int64(f.count("SELECT count(*) FROM auth_challenges")) != f.cfg.MaxRequestsGlobal {
 		t.Fatal("global budget not enforced atomically")
 	}
 	f.http(http.MethodPost, "/v1/auth/challenge", map[string]string{"email": "blocked@example.com"}, "", 429)

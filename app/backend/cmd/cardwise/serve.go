@@ -34,7 +34,10 @@ func runServe(ctx context.Context) error {
 	}
 	defer pool.Close()
 
-	signer, err := token.NewSigner(cfg.JWTKeyPath, token.Config{Issuer: cfg.JWTIssuer, Audience: cfg.JWTAudience, AccessTTL: cfg.JWTAccessTTL})
+	signer, err := token.NewSigner(
+		cfg.JWTKeyPath,
+		token.Config{Issuer: cfg.JWTIssuer, Audience: cfg.JWTAudience, AccessTTL: cfg.JWTAccessTTL},
+	)
 	if err != nil {
 		return fmt.Errorf("initialize signer: %w", err)
 	}
@@ -50,7 +53,14 @@ func runServe(ctx context.Context) error {
 	}
 
 	store := identitystore.NewStore(pool)
-	identity, err := identityservice.New(store.Repositories(), store, sender, signer, identityservice.DefaultConfig(cfg.OTPSecret, cfg.JWTRefreshTTL), logger)
+	identity, err := identityservice.New(
+		store.Repositories(),
+		store,
+		sender,
+		signer,
+		identityservice.DefaultConfig(cfg.OTPSecret, cfg.JWTRefreshTTL),
+		logger,
+	)
 	if err != nil {
 		return fmt.Errorf("initialize identity: %w", err)
 	}

@@ -29,8 +29,12 @@ The committed sqlc output is used directly by builds. Run `make generate` after 
 
 Identity enforces per-email issuance and failure limits plus a global limit of 120 OTP challenges per rolling hour. The latter counts challenge records (including failed sends), using a transaction advisory lock; it is an application-level admission limit, not a provider quota or a limit on notification emails. Its two SQL statements are kept in the persistence adapter. Existing access tokens remain valid until expiry after session revocation.
 
+## Identifier and timestamp types
+
+The committed sqlc output and domain layer use `uuid.UUID`, `*uuid.UUID`, `time.Time`, `*time.Time`, and nullable strings as `*string`. HTTP handlers parse incoming UUID strings at the boundary, and JWT subjects remain strings on the wire. The verifier parses the subject before placing the typed user ID in the request context. No `pgtype` conversion helpers or custom UUID generator are needed.
+
 ## Verification
 
-The supplied generated SQL code and dependency checksums are retained. The unused generated query interface has been removed and the generator option disabled. The packaging environment cannot execute Go 1.27 or download dependencies; full compilation, sqlc regeneration and PostgreSQL integration tests must be confirmed by CI. No private `.env` is included.
+The supplied sqlc output, configuration, migration files, SQL query definitions, and dependency checksums are retained. The private `.env` is excluded.
 
-Local checks passed: configuration, OTP, private-key provisioning and email rendering tests with the race detector; Go formatting; YAML parsing; local package dependency graph; and preservation of existing migrations, SQL definitions and route paths. The global challenge cap can be exhausted by distributed abuse, denying legitimate sign-ins until capacity returns; configure appropriate edge limits and monitor usage. Notification emails are not counted in the cap.
+Local checks for this revision passed: configuration, OTP and private-key provisioning tests with the race detector; Go parsing and formatting; local package dependency graph; and archive integrity. Full compilation and PostgreSQL integration tests remain unverified: the packaging environment runs Go 1.23.2, not the required Go 1.27, and the required toolchain is unavailable locally.

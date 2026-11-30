@@ -88,7 +88,14 @@ func RenderEmailChanged() (RenderedEmail, error) {
 	return render(data.Subject, data.ShowLogo, changedHTML, changedText, "email-changed.txt", data)
 }
 
-func render(subject string, logo bool, htmlT *template.Template, textT *texttemplate.Template, textName string, data any) (RenderedEmail, error) {
+func render(
+	subject string,
+	logo bool,
+	htmlT *template.Template,
+	textT *texttemplate.Template,
+	textName string,
+	data any,
+) (RenderedEmail, error) {
 	var htmlBody, textBody bytes.Buffer
 	if err := htmlT.ExecuteTemplate(&htmlBody, "base.html", data); err != nil {
 		return RenderedEmail{}, fmt.Errorf("render HTML: %w", err)

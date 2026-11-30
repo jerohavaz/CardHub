@@ -4,11 +4,17 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // RequestEmailChange starts a new operation. Restarting cancels the previous
 // operation; the old codes cannot authorize any subsequent operation.
-func (s *Service) RequestEmailChange(ctx context.Context, userID, newEmail string) (EmailChangeChallenge, error) {
+func (s *Service) RequestEmailChange(
+	ctx context.Context,
+	userID uuid.UUID,
+	newEmail string,
+) (EmailChangeChallenge, error) {
 	newEmail, err := normalizeEmail(newEmail)
 	if err != nil {
 		return EmailChangeChallenge{}, err
@@ -38,17 +44,38 @@ func (s *Service) RequestEmailChange(ctx context.Context, userID, newEmail strin
 			return ErrInvalidEmailChange
 		}
 		now := s.now()
-		if err := s.checkRequestLimit(ctx, r.Challenges, user.Email, PurposeAuthorizeEmailChange, now); err != nil {
+		if err := s.checkRequestLimit(
+			ctx,
+			r.Challenges,
+			user.Email,
+			PurposeAuthorizeEmailChange,
+			now,
+		); err != nil {
 			return err
 		}
 		if err := r.EmailChanges.CancelPending(ctx, userID); err != nil {
 			return err
 		}
-		request, err = r.EmailChanges.Create(ctx, EmailChangeRequest{UserID: userID, CurrentEmail: user.Email, NewEmail: newEmail, ExpiresAt: now.Add(s.cfg.EmailChangeTTL)})
+		request, err = r.EmailChanges.Create(
+			ctx,
+			EmailChangeRequest{
+				UserID:       userID,
+				CurrentEmail: user.Email,
+				NewEmail:     newEmail,
+				ExpiresAt:    now.Add(s.cfg.EmailChangeTTL),
+			},
+		)
 		if err != nil {
 			return err
 		}
-		challenge, code, err = s.createChallenge(ctx, r.Challenges, user.Email, PurposeAuthorizeEmailChange, &request.ID, now)
+		challenge, code, err = s.createChallenge(
+			ctx,
+			r.Challenges,
+			user.Email,
+			PurposeAuthorizeEmailChange,
+			&request.ID,
+			now,
+		)
 		return err
 	})
 	if err != nil {
@@ -57,13 +84,21 @@ func (s *Service) RequestEmailChange(ctx context.Context, userID, newEmail strin
 	if err := s.deliver(ctx, challenge, code); err != nil {
 		return EmailChangeChallenge{}, err
 	}
-	return EmailChangeChallenge{EmailChangeRequestID: request.ID, Challenge: s.challengeResponse(challenge)}, nil
+	return EmailChangeChallenge{
+		EmailChangeRequestID: request.ID,
+		Challenge:            s.challengeResponse(challenge),
+	}, nil
 }
 
 // lockEmailChange establishes a consistent lock order: email advisory locks,
 // user row, request row, and finally challenge row. The initial request is only
 // used to identify the locks; all mutable state is re-read under lock.
-func (s *Service) lockEmailChange(ctx context.Context, r Repositories, userID string, initial EmailChangeRequest) (EmailChangeRequest, error) {
+func (s *Service) lockEmailChange(
+	ctx context.Context,
+	r Repositories,
+	userID uuid.UUID,
+	initial EmailChangeRequest,
+) (EmailChangeRequest, error) {
 	if err := r.Challenges.LockEmails(ctx, initial.CurrentEmail, initial.NewEmail); err != nil {
 		return EmailChangeRequest{}, err
 	}
@@ -78,17 +113,27 @@ func (s *Service) lockEmailChange(ctx context.Context, r Repositories, userID st
 	if err != nil {
 		return EmailChangeRequest{}, err
 	}
-	if request.UserID != userID || request.CurrentEmail != initial.CurrentEmail || request.NewEmail != initial.NewEmail || request.CurrentEmail != user.Email || request.CancelledAt != nil || request.CompletedAt != nil || !request.ExpiresAt.After(s.now()) {
+	if request.UserID != userID ||
+		request.CurrentEmail != initial.CurrentEmail ||
+		request.NewEmail != initial.NewEmail ||
+		request.CurrentEmail != user.Email ||
+		request.CancelledAt != nil ||
+		request.CompletedAt != nil ||
+		!request.ExpiresAt.After(s.now()) {
 		return EmailChangeRequest{}, ErrInvalidEmailChange
 	}
 	return request, nil
 }
 
-func (s *Service) initialEmailChange(ctx context.Context, userID, requestID, challengeID, code string) (EmailChangeRequest, error) {
-	if !validID(userID) {
+func (s *Service) initialEmailChange(
+	ctx context.Context,
+	userID, requestID, challengeID uuid.UUID,
+	code string,
+) (EmailChangeRequest, error) {
+	if userID == uuid.Nil {
 		return EmailChangeRequest{}, ErrInvalidID
 	}
-	if !validID(requestID) || !validID(challengeID) || !codePattern.MatchString(code) {
+	if requestID == uuid.Nil || challengeID == uuid.Nil || !codePattern.MatchString(code) {
 		return EmailChangeRequest{}, ErrInvalidChallenge
 	}
 	request, err := s.repos.EmailChanges.GetByID(ctx, requestID)
@@ -101,11 +146,21 @@ func (s *Service) initialEmailChange(ctx context.Context, userID, requestID, cha
 	return request, nil
 }
 
-func (s *Service) boundChallenge(ctx context.Context, r ChallengeRepository, request EmailChangeRequest, challengeID string, purpose ChallengePurpose, email string) (AuthChallenge, error) {
+func (s *Service) boundChallenge(
+	ctx context.Context,
+	r ChallengeRepository,
+	request EmailChangeRequest,
+	challengeID uuid.UUID,
+	purpose ChallengePurpose,
+	email string,
+) (AuthChallenge, error) {
 	// Reject an unrelated challenge before taking its row lock; otherwise a
 	// caller could acquire a row outside the email locks held by this operation.
 	matches := func(c AuthChallenge) bool {
-		return c.Purpose == purpose && c.Email == email && c.EmailChangeRequestID != nil && *c.EmailChangeRequestID == request.ID
+		return c.Purpose == purpose &&
+			c.Email == email &&
+			c.EmailChangeRequestID != nil &&
+			*c.EmailChangeRequestID == request.ID
 	}
 	initial, err := r.GetByID(ctx, challengeID)
 	if err != nil {
@@ -124,7 +179,11 @@ func (s *Service) boundChallenge(ctx context.Context, r ChallengeRepository, req
 	return c, nil
 }
 
-func (s *Service) AuthorizeEmailChange(ctx context.Context, userID, requestID, challengeID, code string) (Challenge, error) {
+func (s *Service) AuthorizeEmailChange(
+	ctx context.Context,
+	userID, requestID, challengeID uuid.UUID,
+	code string,
+) (Challenge, error) {
 	initial, err := s.initialEmailChange(ctx, userID, requestID, challengeID, code)
 	if err != nil {
 		return Challenge{}, err
@@ -140,7 +199,14 @@ func (s *Service) AuthorizeEmailChange(ctx context.Context, userID, requestID, c
 		if request.AuthorizedAt != nil {
 			return ErrInvalidEmailChange
 		}
-		c, err := s.boundChallenge(ctx, r.Challenges, request, challengeID, PurposeAuthorizeEmailChange, request.CurrentEmail)
+		c, err := s.boundChallenge(
+			ctx,
+			r.Challenges,
+			request,
+			challengeID,
+			PurposeAuthorizeEmailChange,
+			request.CurrentEmail,
+		)
 		if err != nil {
 			return err
 		}
@@ -154,7 +220,13 @@ func (s *Service) AuthorizeEmailChange(ctx context.Context, userID, requestID, c
 		if request.ExpiresAt.Before(now.Add(s.cfg.OTPTTL)) {
 			return ErrInvalidEmailChange
 		}
-		if err := s.checkRequestLimit(ctx, r.Challenges, request.NewEmail, PurposeVerifyNewEmail, now); err != nil {
+		if err := s.checkRequestLimit(
+			ctx,
+			r.Challenges,
+			request.NewEmail,
+			PurposeVerifyNewEmail,
+			now,
+		); err != nil {
 			return err
 		}
 		if err := r.Challenges.Consume(ctx, c.ID, s.cfg.MaxAttempts); err != nil {
@@ -163,7 +235,14 @@ func (s *Service) AuthorizeEmailChange(ctx context.Context, userID, requestID, c
 		if err := r.EmailChanges.Authorize(ctx, request.ID, userID); err != nil {
 			return err
 		}
-		next, nextCode, err = s.createChallenge(ctx, r.Challenges, request.NewEmail, PurposeVerifyNewEmail, &request.ID, now)
+		next, nextCode, err = s.createChallenge(
+			ctx,
+			r.Challenges,
+			request.NewEmail,
+			PurposeVerifyNewEmail,
+			&request.ID,
+			now,
+		)
 		return err
 	})
 	if err != nil {
@@ -180,7 +259,11 @@ func (s *Service) AuthorizeEmailChange(ctx context.Context, userID, requestID, c
 	return s.challengeResponse(next), nil
 }
 
-func (s *Service) ConfirmEmailChange(ctx context.Context, userID, requestID, challengeID, code string) error {
+func (s *Service) ConfirmEmailChange(
+	ctx context.Context,
+	userID, requestID, challengeID uuid.UUID,
+	code string,
+) error {
 	initial, err := s.initialEmailChange(ctx, userID, requestID, challengeID, code)
 	if err != nil {
 		return err
@@ -194,7 +277,14 @@ func (s *Service) ConfirmEmailChange(ctx context.Context, userID, requestID, cha
 		if request.AuthorizedAt == nil {
 			return ErrInvalidEmailChange
 		}
-		c, err := s.boundChallenge(ctx, r.Challenges, request, challengeID, PurposeVerifyNewEmail, request.NewEmail)
+		c, err := s.boundChallenge(
+			ctx,
+			r.Challenges,
+			request,
+			challengeID,
+			PurposeVerifyNewEmail,
+			request.NewEmail,
+		)
 		if err != nil {
 			return err
 		}

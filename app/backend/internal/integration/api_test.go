@@ -21,7 +21,20 @@ func TestAuthenticationHTTP(t *testing.T) {
 	spec := decode[struct {
 		Paths map[string]json.RawMessage `json:"paths"`
 	}](t, f.http(http.MethodGet, "/openapi.json", nil, "", 200))
-	for _, path := range []string{"/v1/auth/challenge", "/v1/auth/verify", "/v1/auth/refresh", "/v1/auth/logout", "/v1/auth/logout-all", "/v1/users/me", "/v1/users/me/username", "/v1/users/me/email-change", "/v1/users/me/email-change/authorize", "/v1/users/me/email-change/confirm", "/v1/examples", "/v1/examples/{id}"} {
+	for _, path := range []string{
+		"/v1/auth/challenge",
+		"/v1/auth/verify",
+		"/v1/auth/refresh",
+		"/v1/auth/logout",
+		"/v1/auth/logout-all",
+		"/v1/users/me",
+		"/v1/users/me/username",
+		"/v1/users/me/email-change",
+		"/v1/users/me/email-change/authorize",
+		"/v1/users/me/email-change/confirm",
+		"/v1/examples",
+		"/v1/examples/{id}",
+	} {
 		if _, ok := spec.Paths[path]; !ok {
 			t.Errorf("missing path %s", path)
 		}
@@ -35,7 +48,7 @@ func TestAuthenticationHTTP(t *testing.T) {
 	other, _ := f.signIn("other@example.com")
 	for _, access := range []string{"", r.AccessToken} {
 		req := httptest.NewRequest(http.MethodGet, "/v1/users/me", nil)
-		req.Header.Set("X-User-Id", other.ID)
+		req.Header.Set("X-User-Id", other.ID.String())
 		if access != "" {
 			req.Header.Set("Authorization", "Bearer "+access)
 		}
@@ -49,11 +62,18 @@ func TestAuthenticationHTTP(t *testing.T) {
 		}
 		if rec.Code != 200 || decode[struct {
 			ID string `json:"user_id"`
-		}](t, rec).ID != u.ID {
+		}](t, rec).ID != u.ID.String() {
 			t.Fatal("client header overrode verified identity")
 		}
 	}
-	for _, path := range []string{"/v1/auth/logout-all", "/v1/users/me/username", "/v1/users/me/email-change", "/v1/users/me/email-change/authorize", "/v1/users/me/email-change/confirm", "/v1/examples"} {
+	for _, path := range []string{
+		"/v1/auth/logout-all",
+		"/v1/users/me/username",
+		"/v1/users/me/email-change",
+		"/v1/users/me/email-change/authorize",
+		"/v1/users/me/email-change/confirm",
+		"/v1/examples",
+	} {
 		f.http(http.MethodPost, path, nil, "", 401)
 	}
 }
@@ -65,7 +85,10 @@ func TestExampleHTTP(t *testing.T) {
 		ID   string `json:"id"`
 		Name string `json:"name"`
 	}
-	e := decode[exampleResponse](t, f.http(http.MethodPost, "/v1/examples", map[string]string{"name": "  Pikachu  "}, r.AccessToken, 201))
+	e := decode[exampleResponse](
+		t,
+		f.http(http.MethodPost, "/v1/examples", map[string]string{"name": "  Pikachu  "}, r.AccessToken, 201),
+	)
 	if e.ID == "" || e.Name != "Pikachu" {
 		t.Fatal("invalid example response")
 	}
@@ -76,8 +99,20 @@ func TestExampleHTTP(t *testing.T) {
 	f.http(http.MethodGet, "/v1/examples/not-a-uuid", nil, r.AccessToken, 400)
 	f.http(http.MethodGet, "/v1/examples/123e4567-e89b-12d3-a456-426614174000", nil, r.AccessToken, 404)
 	f.http(http.MethodPost, "/v1/examples", map[string]string{"name": "  "}, r.AccessToken, 400)
-	f.http(http.MethodPost, "/v1/examples", map[string]string{"name": strings.Repeat("é", 120)}, r.AccessToken, 201)
-	f.http(http.MethodPost, "/v1/examples", map[string]string{"name": strings.Repeat("é", 121)}, r.AccessToken, 422)
+	f.http(
+		http.MethodPost,
+		"/v1/examples",
+		map[string]string{"name": strings.Repeat("é", 120)},
+		r.AccessToken,
+		201,
+	)
+	f.http(
+		http.MethodPost,
+		"/v1/examples",
+		map[string]string{"name": strings.Repeat("é", 121)},
+		r.AccessToken,
+		422,
+	)
 }
 
 type userResponse struct {
@@ -93,8 +128,20 @@ func TestUserHTTP(t *testing.T) {
 	if u.Username != nil || !u.Onboarding || u.Email != testEmail {
 		t.Fatal("incorrect initial profile")
 	}
-	f.http(http.MethodPost, "/v1/users/me/username", map[string]string{"username": "integration_user"}, r.AccessToken, 200)
-	f.http(http.MethodPost, "/v1/users/me/username", map[string]string{"username": "another"}, r.AccessToken, 409)
+	f.http(
+		http.MethodPost,
+		"/v1/users/me/username",
+		map[string]string{"username": "integration_user"},
+		r.AccessToken,
+		200,
+	)
+	f.http(
+		http.MethodPost,
+		"/v1/users/me/username",
+		map[string]string{"username": "another"},
+		r.AccessToken,
+		409,
+	)
 	u = decode[userResponse](t, f.http(http.MethodGet, "/v1/users/me", nil, r.AccessToken, 200))
 	if u.Onboarding || u.Username == nil || *u.Username != "integration_user" {
 		t.Fatal("onboarding not updated")

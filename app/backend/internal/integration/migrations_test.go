@@ -20,9 +20,22 @@ func TestMigrationsIdempotent(t *testing.T) {
 	if err := migrations.Up(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"users", "auth_challenges", "refresh_sessions", "email_change_requests", "examples", "goose_identity_version", "goose_example_version"} {
+	for _, table := range []string{
+		"users",
+		"auth_challenges",
+		"refresh_sessions",
+		"email_change_requests",
+		"examples",
+		"goose_identity_version",
+		"goose_example_version",
+	} {
 		var present bool
-		if err := pool.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", table).Scan(&present); err != nil || !present {
+		if err := pool.QueryRow(
+			ctx,
+			"SELECT to_regclass($1) IS NOT NULL",
+			table,
+		).Scan(&present); err != nil ||
+			!present {
 			t.Fatalf("missing migration table %s: %v", table, err)
 		}
 	}

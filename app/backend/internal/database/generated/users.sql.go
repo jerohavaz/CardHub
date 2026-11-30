@@ -8,7 +8,7 @@ package db
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 )
 
 const claimUsername = `-- name: ClaimUsername :one
@@ -18,8 +18,8 @@ RETURNING id, email, username, is_active, email_verified_at, created_at, updated
 `
 
 type ClaimUsernameParams struct {
-	Username pgtype.Text
-	ID       pgtype.UUID
+	Username *string
+	ID       uuid.UUID
 }
 
 func (q *Queries) ClaimUsername(ctx context.Context, arg ClaimUsernameParams) (User, error) {
@@ -60,7 +60,7 @@ const getUserByID = `-- name: GetUserByID :one
 SELECT id, email, username, is_active, email_verified_at, created_at, updated_at FROM users WHERE id = $1::uuid
 `
 
-func (q *Queries) GetUserByID(ctx context.Context, id pgtype.UUID) (User, error) {
+func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
 	var i User
 	err := row.Scan(
@@ -109,7 +109,7 @@ const lockUserByID = `-- name: LockUserByID :one
 SELECT id, email, username, is_active, email_verified_at, created_at, updated_at FROM users WHERE id = $1::uuid FOR UPDATE
 `
 
-func (q *Queries) LockUserByID(ctx context.Context, id pgtype.UUID) (User, error) {
+func (q *Queries) LockUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 	row := q.db.QueryRow(ctx, lockUserByID, id)
 	var i User
 	err := row.Scan(
@@ -132,7 +132,7 @@ RETURNING id, email, username, is_active, email_verified_at, created_at, updated
 
 type UpdateUserEmailParams struct {
 	NewEmail     string
-	ID           pgtype.UUID
+	ID           uuid.UUID
 	CurrentEmail string
 }
 

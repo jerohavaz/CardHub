@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 )
 
 const (
@@ -87,6 +88,24 @@ func TestJWTVerifier(t *testing.T) {
 			},
 		},
 		{
+			name: "invalid subject",
+			claims: jwt.RegisteredClaims{
+				Subject:   "not-a-uuid",
+				Issuer:    testIssuer,
+				Audience:  jwt.ClaimStrings{testAudience},
+				ExpiresAt: jwt.NewNumericDate(now.Add(time.Hour)),
+			},
+		},
+		{
+			name: "nil UUID subject",
+			claims: jwt.RegisteredClaims{
+				Subject:   uuid.Nil.String(),
+				Issuer:    testIssuer,
+				Audience:  jwt.ClaimStrings{testAudience},
+				ExpiresAt: jwt.NewNumericDate(now.Add(time.Hour)),
+			},
+		},
+		{
 			name: "missing expiration",
 			claims: jwt.RegisteredClaims{
 				Subject:  testUserID,
@@ -127,7 +146,7 @@ func TestJWTVerifier(t *testing.T) {
 				)
 			}
 
-			if tt.wantOK && subject != testUserID {
+			if tt.wantOK && subject != uuid.MustParse(testUserID) {
 				t.Fatalf(
 					"unexpected subject: %q",
 					subject,

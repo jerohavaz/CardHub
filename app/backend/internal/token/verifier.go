@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 )
 
 type Verifier struct {
@@ -14,7 +15,7 @@ type Verifier struct {
 	audience  string
 }
 
-func (v *Verifier) Verify(raw string) (string, error) {
+func (v *Verifier) Verify(raw string) (uuid.UUID, error) {
 	claims := &jwt.RegisteredClaims{}
 
 	parsed, err := jwt.ParseWithClaims(
@@ -32,14 +33,15 @@ func (v *Verifier) Verify(raw string) (string, error) {
 	)
 
 	if err != nil || !parsed.Valid {
-		return "", errors.New("invalid access token")
+		return uuid.Nil, errors.New("invalid access token")
 	}
 
-	if claims.Subject == "" {
-		return "", errors.New("missing JWT subject")
+	id, err := uuid.Parse(claims.Subject)
+	if err != nil || len(claims.Subject) != 36 || id == uuid.Nil {
+		return uuid.Nil, errors.New("invalid JWT subject")
 	}
 
-	return claims.Subject, nil
+	return id, nil
 }
 
 func NewVerifier(key ed25519.PublicKey, issuer, audience string) (*Verifier, error) {

@@ -7,8 +7,9 @@ package db
 
 import (
 	"context"
+	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 )
 
 const consumeChallenge = `-- name: ConsumeChallenge :execrows
@@ -18,7 +19,7 @@ AND expires_at > clock_timestamp() AND failed_attempts < $2::integer
 `
 
 type ConsumeChallengeParams struct {
-	ID          pgtype.UUID
+	ID          uuid.UUID
 	MaxAttempts int32
 }
 
@@ -36,7 +37,7 @@ SELECT count(*) FROM auth_challenges WHERE lower(email) = lower($1::text) AND cr
 
 type CountRecentChallengesParams struct {
 	Email string
-	Since pgtype.Timestamptz
+	Since time.Time
 }
 
 func (q *Queries) CountRecentChallenges(ctx context.Context, arg CountRecentChallengesParams) (int64, error) {
@@ -53,7 +54,7 @@ WHERE lower(email) = lower($1::text) AND created_at >= $2::timestamptz
 
 type CountRecentFailedAttemptsParams struct {
 	Email string
-	Since pgtype.Timestamptz
+	Since time.Time
 }
 
 func (q *Queries) CountRecentFailedAttempts(ctx context.Context, arg CountRecentFailedAttemptsParams) (int64, error) {
@@ -71,12 +72,12 @@ RETURNING id, email, purpose, email_change_request_id, code_mac, failed_attempts
 `
 
 type CreateAuthChallengeParams struct {
-	ID                   pgtype.UUID
+	ID                   uuid.UUID
 	Email                string
 	Purpose              string
-	EmailChangeRequestID pgtype.UUID
+	EmailChangeRequestID *uuid.UUID
 	CodeMAC              []byte
-	ExpiresAt            pgtype.Timestamptz
+	ExpiresAt            time.Time
 }
 
 func (q *Queries) CreateAuthChallenge(ctx context.Context, arg CreateAuthChallengeParams) (AuthChallenge, error) {
@@ -108,7 +109,7 @@ const getAuthChallenge = `-- name: GetAuthChallenge :one
 SELECT id, email, purpose, email_change_request_id, code_mac, failed_attempts, expires_at, consumed_at, invalidated_at, created_at FROM auth_challenges WHERE id = $1::uuid
 `
 
-func (q *Queries) GetAuthChallenge(ctx context.Context, id pgtype.UUID) (AuthChallenge, error) {
+func (q *Queries) GetAuthChallenge(ctx context.Context, id uuid.UUID) (AuthChallenge, error) {
 	row := q.db.QueryRow(ctx, getAuthChallenge, id)
 	var i AuthChallenge
 	err := row.Scan(
@@ -131,7 +132,7 @@ UPDATE auth_challenges SET invalidated_at = NOW()
 WHERE id = $1::uuid AND consumed_at IS NULL AND invalidated_at IS NULL
 `
 
-func (q *Queries) InvalidateChallenge(ctx context.Context, id pgtype.UUID) error {
+func (q *Queries) InvalidateChallenge(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, invalidateChallenge, id)
 	return err
 }
@@ -143,7 +144,7 @@ AND consumed_at IS NULL AND invalidated_at IS NULL
 `
 
 type InvalidatePendingEmailChangeParams struct {
-	RequestID pgtype.UUID
+	RequestID uuid.UUID
 	Purpose   string
 }
 
@@ -173,9 +174,9 @@ type LastChallengeCreatedAtParams struct {
 	Purpose string
 }
 
-func (q *Queries) LastChallengeCreatedAt(ctx context.Context, arg LastChallengeCreatedAtParams) (pgtype.Timestamptz, error) {
+func (q *Queries) LastChallengeCreatedAt(ctx context.Context, arg LastChallengeCreatedAtParams) (time.Time, error) {
 	row := q.db.QueryRow(ctx, lastChallengeCreatedAt, arg.Email, arg.Purpose)
-	var created_at pgtype.Timestamptz
+	var created_at time.Time
 	err := row.Scan(&created_at)
 	return created_at, err
 }
@@ -184,7 +185,7 @@ const lockAuthChallenge = `-- name: LockAuthChallenge :one
 SELECT id, email, purpose, email_change_request_id, code_mac, failed_attempts, expires_at, consumed_at, invalidated_at, created_at FROM auth_challenges WHERE id = $1::uuid FOR UPDATE
 `
 
-func (q *Queries) LockAuthChallenge(ctx context.Context, id pgtype.UUID) (AuthChallenge, error) {
+func (q *Queries) LockAuthChallenge(ctx context.Context, id uuid.UUID) (AuthChallenge, error) {
 	row := q.db.QueryRow(ctx, lockAuthChallenge, id)
 	var i AuthChallenge
 	err := row.Scan(
@@ -218,7 +219,7 @@ AND expires_at > clock_timestamp() AND failed_attempts < $2::integer
 `
 
 type RecordChallengeFailureParams struct {
-	ID          pgtype.UUID
+	ID          uuid.UUID
 	MaxAttempts int32
 }
 

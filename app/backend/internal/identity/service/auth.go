@@ -5,6 +5,8 @@ import (
 	"net/mail"
 	"regexp"
 	"strings"
+
+	"github.com/google/uuid"
 )
 
 // RequestAuthChallenge deliberately does not look up the user. Registration and
@@ -40,8 +42,12 @@ func (s *Service) RequestAuthChallenge(ctx context.Context, email string) (Chall
 	return s.challengeResponse(challenge), nil
 }
 
-func (s *Service) VerifyAuthChallenge(ctx context.Context, challengeID, code string) (AuthResult, error) {
-	if !validID(challengeID) || !codePattern.MatchString(code) {
+func (s *Service) VerifyAuthChallenge(
+	ctx context.Context,
+	challengeID uuid.UUID,
+	code string,
+) (AuthResult, error) {
+	if challengeID == uuid.Nil || !codePattern.MatchString(code) {
 		return AuthResult{}, ErrInvalidChallenge
 	}
 	// Read only to identify the advisory lock. Re-read under row lock before use.

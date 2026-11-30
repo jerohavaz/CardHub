@@ -4,10 +4,12 @@ import (
 	"context"
 	"regexp"
 	"strings"
+
+	"github.com/google/uuid"
 )
 
-func (s *Service) GetMe(ctx context.Context, userID string) (User, error) {
-	if !validID(userID) {
+func (s *Service) GetMe(ctx context.Context, userID uuid.UUID) (User, error) {
+	if userID == uuid.Nil {
 		return User{}, ErrInvalidID
 	}
 	user, err := s.repos.Users.GetByID(ctx, userID)
@@ -20,8 +22,8 @@ func (s *Service) GetMe(ctx context.Context, userID string) (User, error) {
 	return user, nil
 }
 
-func (s *Service) ClaimUsername(ctx context.Context, userID, username string) (User, error) {
-	if !validID(userID) {
+func (s *Service) ClaimUsername(ctx context.Context, userID uuid.UUID, username string) (User, error) {
+	if userID == uuid.Nil {
 		return User{}, ErrInvalidID
 	}
 	username = strings.TrimSpace(username)

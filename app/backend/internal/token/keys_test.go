@@ -38,6 +38,7 @@ func TestEnsurePrivateKeyPreservesKey(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
 func TestEnsurePrivateKeyConcurrent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "jwt.pem")
 	var created atomic.Int32
@@ -63,6 +64,7 @@ func TestEnsurePrivateKeyConcurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
 func TestEnsurePrivateKeyRejectsCorruptKey(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "jwt.pem")
 	data := []byte("invalid key")

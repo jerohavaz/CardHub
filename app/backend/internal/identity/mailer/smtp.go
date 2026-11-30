@@ -92,12 +92,20 @@ func (m *Mailer) SendSignInCode(ctx context.Context, recipient, code string, exp
 }
 
 // SendEmailChangeAuthorizationCode sends a code to the current address.
-func (m *Mailer) SendEmailChangeAuthorizationCode(ctx context.Context, recipient, code string, expiresInMinutes int) error {
+func (m *Mailer) SendEmailChangeAuthorizationCode(
+	ctx context.Context,
+	recipient, code string,
+	expiresInMinutes int,
+) error {
 	return m.sendCode(ctx, recipient, AuthorizeEmailChange, code, expiresInMinutes)
 }
 
 // SendNewEmailVerificationCode sends a code to the proposed new address.
-func (m *Mailer) SendNewEmailVerificationCode(ctx context.Context, recipient, code string, expiresInMinutes int) error {
+func (m *Mailer) SendNewEmailVerificationCode(
+	ctx context.Context,
+	recipient, code string,
+	expiresInMinutes int,
+) error {
 	return m.sendCode(ctx, recipient, VerifyNewEmail, code, expiresInMinutes)
 }
 
@@ -111,7 +119,13 @@ func (m *Mailer) SendEmailChanged(ctx context.Context, previousEmail string) err
 	return m.send(ctx, previousEmail, body)
 }
 
-func (m *Mailer) sendCode(ctx context.Context, recipient string, purpose CodePurpose, code string, expiresInMinutes int) error {
+func (m *Mailer) sendCode(
+	ctx context.Context,
+	recipient string,
+	purpose CodePurpose,
+	code string,
+	expiresInMinutes int,
+) error {
 	body, err := RenderCode(purpose, code, expiresInMinutes)
 	if err != nil {
 		return fmt.Errorf("render authentication email: %w", err)

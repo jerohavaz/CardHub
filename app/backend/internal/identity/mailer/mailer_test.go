@@ -87,7 +87,10 @@ func TestDevelopmentMailerCodes(t *testing.T) {
 				t.Fatalf("expected one log, got %d", len(entries))
 			}
 			fields := entries[0].ContextMap()
-			if fields["code"] != "004281" || fields["purpose"] != string(tc.purpose) || fields["recipient"] != "user@example.com" || fields["expires_in_minutes"] != int64(10) {
+			if fields["code"] != "004281" ||
+				fields["purpose"] != string(tc.purpose) ||
+				fields["recipient"] != "user@example.com" ||
+				fields["expires_in_minutes"] != int64(10) {
 				t.Fatalf("unexpected log fields: %v", fields)
 			}
 		})
@@ -122,7 +125,12 @@ func TestDevelopmentMailerRejectsInvalidInput(t *testing.T) {
 	}{
 		{"invalid", "004281", 10}, {"user@example.com", "123", 10}, {"user@example.com", "004281", 0},
 	} {
-		if err := m.SendSignInCode(context.Background(), input.recipient, input.code, input.expiry); err == nil {
+		if err := m.SendSignInCode(
+			context.Background(),
+			input.recipient,
+			input.code,
+			input.expiry,
+		); err == nil {
 			t.Fatal("expected validation error")
 		}
 	}
@@ -165,7 +173,8 @@ func TestEmailChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, body := range []string{msg.HTML, msg.Text} {
-		if !strings.Contains(body, "email address was changed") || !strings.Contains(body, "secure your email account") {
+		if !strings.Contains(body, "email address was changed") ||
+			!strings.Contains(body, "secure your email account") {
 			t.Fatal("missing security notification")
 		}
 		if strings.Contains(body, "mailto:") || strings.Contains(body, "Cardwise support") {

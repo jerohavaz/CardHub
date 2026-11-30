@@ -26,7 +26,13 @@ func Up(ctx context.Context, db *sql.DB) error {
 		if err != nil {
 			return err
 		}
-		provider, err := goose.NewProvider(goose.DialectPostgres, db, source, goose.WithTableName("goose_"+module+"_version"), goose.WithSessionLocker(locker))
+		provider, err := goose.NewProvider(
+			goose.DialectPostgres,
+			db,
+			source,
+			goose.WithTableName("goose_"+module+"_version"),
+			goose.WithSessionLocker(locker),
+		)
 		if err != nil {
 			return fmt.Errorf("prepare %s migrations: %w", module, err)
 		}

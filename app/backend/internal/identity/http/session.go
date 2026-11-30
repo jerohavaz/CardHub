@@ -15,12 +15,14 @@ type tokensBody struct {
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
 }
+
 type tokensOutput struct{ Body tokensBody }
 type refreshInput struct {
 	Body struct {
 		RefreshToken string `json:"refresh_token" minLength:"1" maxLength:"512"`
 	}
 }
+
 type emptyInput struct{}
 
 func registerSession(h huma.API, svc *identity.Service, logger *zap.Logger) {
@@ -40,7 +42,10 @@ func registerSession(h huma.API, svc *identity.Service, logger *zap.Logger) {
 		if err != nil {
 			return nil, publicError(err, logger)
 		}
-		return &tokensOutput{Body: tokensBody{AccessToken: result.AccessToken, RefreshToken: result.RefreshToken}}, nil
+		return &tokensOutput{Body: tokensBody{
+			AccessToken:  result.AccessToken,
+			RefreshToken: result.RefreshToken,
+		}}, nil
 	})
 
 	huma.Register(h, huma.Operation{

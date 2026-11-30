@@ -8,11 +8,14 @@ import (
 
 	"cardhub/backend/internal/identity/otp"
 	identity "cardhub/backend/internal/identity/service"
+
+	"github.com/google/uuid"
 )
 
 type challengeResponse struct {
 	ID string `json:"challenge_id"`
 }
+
 type authResponse struct {
 	Access     string `json:"access_token"`
 	Refresh    string `json:"refresh_token"`
@@ -47,13 +50,20 @@ func TestSignInAndOnboarding(t *testing.T) {
 		t.Fatal("returning account not reused")
 	}
 }
+
 func TestRollbackOnSessionFailure(t *testing.T) {
 	f := setup(t)
 	c := f.request(testEmail)
 	// Reject session insertion at the real database boundary, after user creation
 	// and OTP consumption have already happened inside the transaction.
 	f.exec("ALTER TABLE refresh_sessions ADD CONSTRAINT test_reject_session CHECK (false)")
-	rec := f.http(http.MethodPost, "/v1/auth/verify", map[string]string{"challenge_id": c.ChallengeID, "code": f.mail.code}, "", 500)
+	rec := f.http(
+		http.MethodPost,
+		"/v1/auth/verify",
+		map[string]string{"challenge_id": c.ChallengeID.String(), "code": f.mail.code},
+		"",
+		500,
+	)
 	if strings.Contains(rec.Body.String(), "test_reject_session") {
 		t.Fatal("database details leaked")
 	}
@@ -65,6 +75,7 @@ func TestRollbackOnSessionFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
 func TestDisabledAccount(t *testing.T) {
 	f := setup(t)
 	f.exec("INSERT INTO users (email,is_active,email_verified_at) VALUES ($1,false,now())", testEmail)
@@ -75,6 +86,7 @@ func TestDisabledAccount(t *testing.T) {
 		t.Fatal("disabled account authenticated or code not consumed")
 	}
 }
+
 func TestConcurrentOTPConsumption(t *testing.T) {
 	f := setup(t)
 	c := f.request(testEmail)
@@ -85,7 +97,17 @@ func TestConcurrentOTPConsumption(t *testing.T) {
 	}
 	results := make(chan outcome, 2)
 	for i := 0; i < 2; i++ {
-		go func() { r, err := f.svc.VerifyAuthChallenge(f.ctx, c.ChallengeID, code); results <- outcome{r, err} }()
+		go func() {
+			r, err := f.svc.VerifyAuthChallenge(
+				f.ctx,
+				c.ChallengeID,
+				code,
+			)
+			results <- outcome{
+				r,
+				err,
+			}
+		}()
 	}
 	successes := 0
 	for i := 0; i < 2; i++ {
@@ -103,19 +125,27 @@ func TestConcurrentOTPConsumption(t *testing.T) {
 		t.Fatal("expected exactly one session")
 	}
 }
+
 func TestPasswordlessHTTP(t *testing.T) {
 	f := setup(t)
-	c := decode[challengeResponse](t, f.http(http.MethodPost, "/v1/auth/challenge", map[string]string{"email": testEmail}, "", 202))
+	c := decode[challengeResponse](
+		t,
+		f.http(http.MethodPost, "/v1/auth/challenge", map[string]string{"email": testEmail}, "", 202),
+	)
 	if c.ID == "" || len(f.mail.code) != 6 {
 		t.Fatal("invalid challenge")
 	}
 	body := map[string]string{"challenge_id": c.ID, "code": wrongCode(f.mail.code)}
 	f.http(http.MethodPost, "/v1/auth/verify", body, "", 401)
-	if f.challenge(c.ID).FailedAttempts != 1 {
+	if f.challenge(uuid.MustParse(c.ID)).FailedAttempts != 1 {
 		t.Fatal("attempt not persisted")
 	}
 	const leadingZeroCode = "004281"
-	f.exec("UPDATE auth_challenges SET code_mac=$1 WHERE id::text=$2", otp.MAC(f.cfg.OTPSecret, c.ID, string(identity.PurposeSignIn), leadingZeroCode), c.ID)
+	f.exec(
+		"UPDATE auth_challenges SET code_mac=$1 WHERE id::text=$2",
+		otp.MAC(f.cfg.OTPSecret, c.ID, string(identity.PurposeSignIn), leadingZeroCode),
+		c.ID,
+	)
 	body["code"] = leadingZeroCode
 	a := decode[authResponse](t, f.http(http.MethodPost, "/v1/auth/verify", body, "", 200))
 	if a.Access == "" || a.Refresh == "" || !a.Onboarding {

@@ -5,45 +5,47 @@
 package db
 
 import (
-	"github.com/jackc/pgx/v5/pgtype"
+	"time"
+
+	"github.com/google/uuid"
 )
 
 type AuthChallenge struct {
-	ID                   pgtype.UUID
+	ID                   uuid.UUID
 	Email                string
 	Purpose              string
-	EmailChangeRequestID pgtype.UUID
+	EmailChangeRequestID *uuid.UUID
 	CodeMAC              []byte
 	FailedAttempts       int32
-	ExpiresAt            pgtype.Timestamptz
-	ConsumedAt           pgtype.Timestamptz
-	InvalidatedAt        pgtype.Timestamptz
-	CreatedAt            pgtype.Timestamptz
+	ExpiresAt            time.Time
+	ConsumedAt           *time.Time
+	InvalidatedAt        *time.Time
+	CreatedAt            time.Time
 }
 
 type EmailChangeRequest struct {
-	ID           pgtype.UUID
-	UserID       pgtype.UUID
+	ID           uuid.UUID
+	UserID       uuid.UUID
 	CurrentEmail string
 	NewEmail     string
-	AuthorizedAt pgtype.Timestamptz
-	CompletedAt  pgtype.Timestamptz
-	CancelledAt  pgtype.Timestamptz
-	ExpiresAt    pgtype.Timestamptz
-	CreatedAt    pgtype.Timestamptz
+	AuthorizedAt *time.Time
+	CompletedAt  *time.Time
+	CancelledAt  *time.Time
+	ExpiresAt    time.Time
+	CreatedAt    time.Time
 }
 
 type Example struct {
-	ID   pgtype.UUID
+	ID   uuid.UUID
 	Name string
 }
 
 type User struct {
-	ID              pgtype.UUID
+	ID              uuid.UUID
 	Email           string
-	Username        pgtype.Text
+	Username        *string
 	IsActive        bool
-	EmailVerifiedAt pgtype.Timestamptz
-	CreatedAt       pgtype.Timestamptz
-	UpdatedAt       pgtype.Timestamptz
+	EmailVerifiedAt time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }

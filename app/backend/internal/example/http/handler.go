@@ -11,6 +11,7 @@ import (
 	example "cardhub/backend/internal/example/service"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
 
@@ -47,7 +48,7 @@ func Register(h huma.API, svc *example.Service, logger *zap.Logger) {
 			return nil, publicError(err, logger)
 		}
 
-		return &exampleOutput{Body: exampleBody{ID: out.ID, Name: out.Name}}, nil
+		return &exampleOutput{Body: exampleBody{ID: out.ID.String(), Name: out.Name}}, nil
 	})
 
 	huma.Register(h, middleware.RequireAuth(huma.Operation{
@@ -59,12 +60,16 @@ func Register(h huma.API, svc *example.Service, logger *zap.Logger) {
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
 
-		out, err := svc.Get(ctx, in.ID)
+		id, err := uuid.Parse(in.ID)
+		if err != nil || len(in.ID) != 36 || id == uuid.Nil {
+			return nil, publicError(example.ErrInvalidID, logger)
+		}
+		out, err := svc.Get(ctx, id)
 		if err != nil {
 			return nil, publicError(err, logger)
 		}
 
-		return &exampleOutput{Body: exampleBody{ID: out.ID, Name: out.Name}}, nil
+		return &exampleOutput{Body: exampleBody{ID: out.ID.String(), Name: out.Name}}, nil
 	})
 }
 

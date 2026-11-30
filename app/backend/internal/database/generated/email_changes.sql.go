@@ -7,8 +7,9 @@ package db
 
 import (
 	"context"
+	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 )
 
 const authorizeEmailChange = `-- name: AuthorizeEmailChange :execrows
@@ -18,8 +19,8 @@ AND completed_at IS NULL AND cancelled_at IS NULL AND expires_at > clock_timesta
 `
 
 type AuthorizeEmailChangeParams struct {
-	ID     pgtype.UUID
-	UserID pgtype.UUID
+	ID     uuid.UUID
+	UserID uuid.UUID
 }
 
 func (q *Queries) AuthorizeEmailChange(ctx context.Context, arg AuthorizeEmailChangeParams) (int64, error) {
@@ -35,7 +36,7 @@ UPDATE email_change_requests SET cancelled_at = NOW()
 WHERE user_id = $1::uuid AND completed_at IS NULL AND cancelled_at IS NULL
 `
 
-func (q *Queries) CancelPendingEmailChanges(ctx context.Context, userID pgtype.UUID) error {
+func (q *Queries) CancelPendingEmailChanges(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, cancelPendingEmailChanges, userID)
 	return err
 }
@@ -47,8 +48,8 @@ AND completed_at IS NULL AND cancelled_at IS NULL AND expires_at > clock_timesta
 `
 
 type CompleteEmailChangeParams struct {
-	ID     pgtype.UUID
-	UserID pgtype.UUID
+	ID     uuid.UUID
+	UserID uuid.UUID
 }
 
 func (q *Queries) CompleteEmailChange(ctx context.Context, arg CompleteEmailChangeParams) (int64, error) {
@@ -69,8 +70,8 @@ RETURNING id, user_id, current_email, new_email, authorized_at, completed_at, ca
 type CreateEmailChangeParams struct {
 	CurrentEmail string
 	NewEmail     string
-	ExpiresAt    pgtype.Timestamptz
-	UserID       pgtype.UUID
+	ExpiresAt    time.Time
+	UserID       uuid.UUID
 }
 
 func (q *Queries) CreateEmailChange(ctx context.Context, arg CreateEmailChangeParams) (EmailChangeRequest, error) {
@@ -99,7 +100,7 @@ const getEmailChange = `-- name: GetEmailChange :one
 SELECT id, user_id, current_email, new_email, authorized_at, completed_at, cancelled_at, expires_at, created_at FROM email_change_requests WHERE id = $1::uuid
 `
 
-func (q *Queries) GetEmailChange(ctx context.Context, id pgtype.UUID) (EmailChangeRequest, error) {
+func (q *Queries) GetEmailChange(ctx context.Context, id uuid.UUID) (EmailChangeRequest, error) {
 	row := q.db.QueryRow(ctx, getEmailChange, id)
 	var i EmailChangeRequest
 	err := row.Scan(
@@ -120,7 +121,7 @@ const lockEmailChange = `-- name: LockEmailChange :one
 SELECT id, user_id, current_email, new_email, authorized_at, completed_at, cancelled_at, expires_at, created_at FROM email_change_requests WHERE id = $1::uuid FOR UPDATE
 `
 
-func (q *Queries) LockEmailChange(ctx context.Context, id pgtype.UUID) (EmailChangeRequest, error) {
+func (q *Queries) LockEmailChange(ctx context.Context, id uuid.UUID) (EmailChangeRequest, error) {
 	row := q.db.QueryRow(ctx, lockEmailChange, id)
 	var i EmailChangeRequest
 	err := row.Scan(

@@ -8,7 +8,7 @@ package db
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 )
 
 const createExample = `-- name: CreateExample :one
@@ -26,7 +26,7 @@ const getExample = `-- name: GetExample :one
 SELECT id, name FROM examples WHERE id = $1::uuid
 `
 
-func (q *Queries) GetExample(ctx context.Context, id pgtype.UUID) (Example, error) {
+func (q *Queries) GetExample(ctx context.Context, id uuid.UUID) (Example, error) {
 	row := q.db.QueryRow(ctx, getExample, id)
 	var i Example
 	err := row.Scan(&i.ID, &i.Name)

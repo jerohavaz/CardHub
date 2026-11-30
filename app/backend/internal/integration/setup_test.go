@@ -14,12 +14,12 @@ import (
 	"cardhub/backend/internal/api"
 	db "cardhub/backend/internal/database/generated"
 	exampleservice "cardhub/backend/internal/example/service"
-	"cardhub/backend/internal/identity/otp"
 	identity "cardhub/backend/internal/identity/service"
 	identitystore "cardhub/backend/internal/identity/store"
 	"cardhub/backend/internal/token"
 	"cardhub/backend/migrations"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -46,11 +46,11 @@ func integrationPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(admin.Close)
-	id, err := otp.ChallengeID()
+	id, err := uuid.NewRandom()
 	if err != nil {
 		t.Fatal(err)
 	}
-	schema := "cw_test_" + strings.ReplaceAll(id, "-", "")
+	schema := "cw_test_" + strings.ReplaceAll(id.String(), "-", "")
 	quoted := pgx.Identifier{schema}.Sanitize()
 	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+quoted); err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ type controllableSigner struct {
 	fail bool
 }
 
-func (s *controllableSigner) Issue(id string) (string, error) {
+func (s *controllableSigner) Issue(id uuid.UUID) (string, error) {
 	if s.fail {
 		return "", errInjected
 	}
@@ -118,7 +118,10 @@ func setup(t *testing.T) *fixture {
 	if _, err := token.EnsurePrivateKey(path); err != nil {
 		t.Fatal(err)
 	}
-	signer, err := token.NewSigner(path, token.Config{Issuer: testIssuer, Audience: testAudience, AccessTTL: 15 * time.Minute})
+	signer, err := token.NewSigner(
+		path,
+		token.Config{Issuer: testIssuer, Audience: testAudience, AccessTTL: 15 * time.Minute},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}

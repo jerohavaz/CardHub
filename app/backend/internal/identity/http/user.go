@@ -19,11 +19,13 @@ type getMeOutput struct {
 		OnboardingRequired bool    `json:"onboarding_required"`
 	}
 }
+
 type claimUsernameInput struct {
 	Body struct {
 		Username string `json:"username" pattern:"^[a-zA-Z0-9_]{3,30}$"`
 	}
 }
+
 type claimUsernameOutput struct {
 	Body struct {
 		Username string `json:"username"`
@@ -52,7 +54,7 @@ func registerUser(h huma.API, svc *identity.Service, logger *zap.Logger) {
 			return nil, publicError(err, logger)
 		}
 		out := &getMeOutput{}
-		out.Body.UserID = result.ID
+		out.Body.UserID = result.ID.String()
 		out.Body.Email = result.Email
 		out.Body.Username = result.Username
 		out.Body.OnboardingRequired = result.RequiresOnboarding()

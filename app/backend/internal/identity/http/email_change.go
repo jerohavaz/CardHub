@@ -16,6 +16,7 @@ type emailChangeInput struct {
 		NewEmail string `json:"new_email" format:"email" maxLength:"254"`
 	}
 }
+
 type emailChangeOutput struct {
 	Body struct {
 		EmailChangeRequestID string `json:"email_change_request_id"`
@@ -24,6 +25,7 @@ type emailChangeOutput struct {
 		ResendAfter          int32  `json:"resend_after"`
 	}
 }
+
 type emailChangeCodeInput struct {
 	Body struct {
 		EmailChangeRequestID string `json:"email_change_request_id" format:"uuid"`
@@ -54,8 +56,8 @@ func registerEmailChange(h huma.API, svc *identity.Service, logger *zap.Logger) 
 			return nil, publicError(err, logger)
 		}
 		out := &emailChangeOutput{}
-		out.Body.EmailChangeRequestID = result.EmailChangeRequestID
-		out.Body.ChallengeID = result.ChallengeID
+		out.Body.EmailChangeRequestID = result.EmailChangeRequestID.String()
+		out.Body.ChallengeID = result.ChallengeID.String()
 		out.Body.ExpiresIn = result.ExpiresIn
 		out.Body.ResendAfter = result.ResendAfter
 		return out, nil
@@ -76,11 +78,23 @@ func registerEmailChange(h huma.API, svc *identity.Service, logger *zap.Logger) 
 		}
 		ctx, cancel := context.WithTimeout(ctx, emailTimeout)
 		defer cancel()
-		result, err := svc.AuthorizeEmailChange(ctx, userID, in.Body.EmailChangeRequestID, in.Body.ChallengeID, in.Body.Code)
+		requestID, err := parseChallengeID(in.Body.EmailChangeRequestID)
 		if err != nil {
 			return nil, publicError(err, logger)
 		}
-		return &challengeOutput{Body: challengeBody{ChallengeID: result.ChallengeID, ExpiresIn: result.ExpiresIn, ResendAfter: result.ResendAfter}}, nil
+		challengeID, err := parseChallengeID(in.Body.ChallengeID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		result, err := svc.AuthorizeEmailChange(ctx, userID, requestID, challengeID, in.Body.Code)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		return &challengeOutput{Body: challengeBody{
+			ChallengeID: result.ChallengeID.String(),
+			ExpiresIn:   result.ExpiresIn,
+			ResendAfter: result.ResendAfter,
+		}}, nil
 	})
 
 	huma.Register(h, middleware.RequireAuth(huma.Operation{
@@ -98,7 +112,15 @@ func registerEmailChange(h huma.API, svc *identity.Service, logger *zap.Logger) 
 		}
 		ctx, cancel := context.WithTimeout(ctx, emailTimeout)
 		defer cancel()
-		err = svc.ConfirmEmailChange(ctx, userID, in.Body.EmailChangeRequestID, in.Body.ChallengeID, in.Body.Code)
+		requestID, err := parseChallengeID(in.Body.EmailChangeRequestID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		challengeID, err := parseChallengeID(in.Body.ChallengeID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		err = svc.ConfirmEmailChange(ctx, userID, requestID, challengeID, in.Body.Code)
 		if err != nil {
 			return nil, publicError(err, logger)
 		}

@@ -27,6 +27,7 @@ func TestRefreshRollback(t *testing.T) {
 		t.Fatal("logout failed")
 	}
 }
+
 func TestSessionHTTP(t *testing.T) {
 	f := setup(t)
 	_, r := f.signIn(testEmail)

@@ -29,14 +29,21 @@ type adapter struct {
 
 func repositories(conn db.DBTX, inTx bool) service.Repositories {
 	a := adapter{q: db.New(conn), conn: conn, inTx: inTx}
-	return service.Repositories{Users: &UserRepository{a}, Sessions: &SessionRepository{a}, Challenges: &ChallengeRepository{a}, EmailChanges: &EmailChangeRepository{a}}
+	return service.Repositories{
+		Users:        &UserRepository{a},
+		Sessions:     &SessionRepository{a},
+		Challenges:   &ChallengeRepository{a},
+		EmailChanges: &EmailChangeRepository{a},
+	}
 }
+
 func (a adapter) requireTx() error {
 	if !a.inTx {
 		return errors.New("operation requires an identity transaction")
 	}
 	return nil
 }
+
 func uniqueViolation(err error) string {
 	var e *pgconn.PgError
 	if errors.As(err, &e) && e.Code == "23505" {
@@ -44,6 +51,7 @@ func uniqueViolation(err error) string {
 	}
 	return ""
 }
+
 func guarded(rows int64, err, errorIfMissing error) error {
 	if err != nil {
 		return err

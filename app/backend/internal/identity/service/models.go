@@ -1,6 +1,10 @@
 package service
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 type AuthTokens struct {
 	AccessToken  string
@@ -13,18 +17,18 @@ type AuthResult struct {
 }
 
 type Challenge struct {
-	ChallengeID string
+	ChallengeID uuid.UUID
 	ExpiresIn   int32 // seconds
 	ResendAfter int32 // seconds
 }
 
 type EmailChangeChallenge struct {
-	EmailChangeRequestID string
+	EmailChangeRequestID uuid.UUID
 	Challenge
 }
 
 type User struct {
-	ID              string
+	ID              uuid.UUID
 	Email           string
 	Username        *string
 	IsActive        bool
@@ -44,10 +48,10 @@ const (
 )
 
 type AuthChallenge struct {
-	ID                   string
+	ID                   uuid.UUID
 	Email                string
 	Purpose              ChallengePurpose
-	EmailChangeRequestID *string
+	EmailChangeRequestID *uuid.UUID
 	CodeMAC              []byte
 	FailedAttempts       int
 	ExpiresAt            time.Time
@@ -57,8 +61,8 @@ type AuthChallenge struct {
 }
 
 type EmailChangeRequest struct {
-	ID           string
-	UserID       string
+	ID           uuid.UUID
+	UserID       uuid.UUID
 	CurrentEmail string
 	NewEmail     string
 	AuthorizedAt *time.Time

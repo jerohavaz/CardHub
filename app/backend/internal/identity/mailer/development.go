@@ -24,15 +24,27 @@ func NewDevelopmentMailer(logger *zap.Logger) *DevelopmentMailer {
 	}
 }
 
-func (m *DevelopmentMailer) SendSignInCode(ctx context.Context, recipient, code string, expiresInMinutes int) error {
+func (m *DevelopmentMailer) SendSignInCode(
+	ctx context.Context,
+	recipient, code string,
+	expiresInMinutes int,
+) error {
 	return m.logCode(ctx, recipient, SignIn, code, expiresInMinutes)
 }
 
-func (m *DevelopmentMailer) SendEmailChangeAuthorizationCode(ctx context.Context, recipient, code string, expiresInMinutes int) error {
+func (m *DevelopmentMailer) SendEmailChangeAuthorizationCode(
+	ctx context.Context,
+	recipient, code string,
+	expiresInMinutes int,
+) error {
 	return m.logCode(ctx, recipient, AuthorizeEmailChange, code, expiresInMinutes)
 }
 
-func (m *DevelopmentMailer) SendNewEmailVerificationCode(ctx context.Context, recipient, code string, expiresInMinutes int) error {
+func (m *DevelopmentMailer) SendNewEmailVerificationCode(
+	ctx context.Context,
+	recipient, code string,
+	expiresInMinutes int,
+) error {
 	return m.logCode(ctx, recipient, VerifyNewEmail, code, expiresInMinutes)
 }
 

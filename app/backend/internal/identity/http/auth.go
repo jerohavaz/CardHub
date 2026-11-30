@@ -15,11 +15,13 @@ type challengeInput struct {
 		Email string `json:"email" format:"email" maxLength:"254"`
 	}
 }
+
 type challengeBody struct {
 	ChallengeID string `json:"challenge_id"`
 	ExpiresIn   int32  `json:"expires_in" doc:"Lifetime in seconds"`
 	ResendAfter int32  `json:"resend_after" doc:"Resend cooldown in seconds"`
 }
+
 type challengeOutput struct{ Body challengeBody }
 type verifyInput struct {
 	Body struct {
@@ -27,6 +29,7 @@ type verifyInput struct {
 		Code        string `json:"code" pattern:"^[0-9]{6}$"`
 	}
 }
+
 type verifyOutput struct {
 	Body struct {
 		AccessToken        string `json:"access_token"`
@@ -52,7 +55,11 @@ func registerAuth(h huma.API, svc *identity.Service, logger *zap.Logger) {
 		if err != nil {
 			return nil, publicError(err, logger)
 		}
-		return &challengeOutput{Body: challengeBody{ChallengeID: result.ChallengeID, ExpiresIn: result.ExpiresIn, ResendAfter: result.ResendAfter}}, nil
+		return &challengeOutput{Body: challengeBody{
+			ChallengeID: result.ChallengeID.String(),
+			ExpiresIn:   result.ExpiresIn,
+			ResendAfter: result.ResendAfter,
+		}}, nil
 	})
 
 	huma.Register(h, huma.Operation{
@@ -66,7 +73,11 @@ func registerAuth(h huma.API, svc *identity.Service, logger *zap.Logger) {
 	}, func(ctx context.Context, in *verifyInput) (*verifyOutput, error) {
 		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 		defer cancel()
-		result, err := svc.VerifyAuthChallenge(ctx, in.Body.ChallengeID, in.Body.Code)
+		id, err := parseChallengeID(in.Body.ChallengeID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		result, err := svc.VerifyAuthChallenge(ctx, id, in.Body.Code)
 		if err != nil {
 			return nil, publicError(err, logger)
 		}

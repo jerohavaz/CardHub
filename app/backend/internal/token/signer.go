@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 )
 
 type Config struct {
@@ -38,15 +39,15 @@ func NewSigner(
 	return &Signer{privateKey: privateKey, config: cfg}, nil
 }
 
-func (s *Signer) Issue(userID string) (string, error) {
-	if userID == "" {
+func (s *Signer) Issue(userID uuid.UUID) (string, error) {
+	if userID == uuid.Nil {
 		return "", errors.New("user ID is required")
 	}
 
 	now := time.Now().UTC()
 
 	claims := jwt.RegisteredClaims{
-		Subject:   userID,
+		Subject:   userID.String(),
 		Issuer:    s.config.Issuer,
 		Audience:  jwt.ClaimStrings{s.config.Audience},
 		IssuedAt:  jwt.NewNumericDate(now),

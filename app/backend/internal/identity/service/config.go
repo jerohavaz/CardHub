@@ -43,7 +43,11 @@ func (c Config) Validate() error {
 		return errors.New("resend cooldown must be positive whole seconds below OTP TTL")
 	case c.MaxAttempts < 1 || c.MaxAttempts > 10:
 		return errors.New("max OTP attempts must be between 1 and 10")
-	case c.RateWindow < c.OTPTTL || c.RateWindow > 24*time.Hour || c.MaxRequestsPerEmail < 1 || c.MaxRequestsGlobal < c.MaxRequestsPerEmail || c.MaxFailuresPerEmail < int64(c.MaxAttempts):
+	case c.RateWindow < c.OTPTTL ||
+		c.RateWindow > 24*time.Hour ||
+		c.MaxRequestsPerEmail < 1 ||
+		c.MaxRequestsGlobal < c.MaxRequestsPerEmail ||
+		c.MaxFailuresPerEmail < int64(c.MaxAttempts):
 		return errors.New("invalid authentication rate limits")
 	case c.EmailChangeTTL < 2*c.OTPTTL || c.EmailChangeTTL > time.Hour:
 		return errors.New("email change TTL must allow both OTP steps and be at most one hour")

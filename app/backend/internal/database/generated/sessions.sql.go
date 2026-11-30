@@ -7,8 +7,9 @@ package db
 
 import (
 	"context"
+	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 )
 
 const createRefreshSession = `-- name: CreateRefreshSession :execrows
@@ -19,8 +20,8 @@ FROM users WHERE id = $3::uuid AND is_active = TRUE
 
 type CreateRefreshSessionParams struct {
 	TokenHash string
-	ExpiresAt pgtype.Timestamptz
-	UserID    pgtype.UUID
+	ExpiresAt time.Time
+	UserID    uuid.UUID
 }
 
 func (q *Queries) CreateRefreshSession(ctx context.Context, arg CreateRefreshSessionParams) (int64, error) {
@@ -36,7 +37,7 @@ UPDATE refresh_sessions SET revoked_at = NOW()
 WHERE user_id = $1::uuid AND revoked_at IS NULL
 `
 
-func (q *Queries) RevokeAllRefreshSessions(ctx context.Context, userID pgtype.UUID) error {
+func (q *Queries) RevokeAllRefreshSessions(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, revokeAllRefreshSessions, userID)
 	return err
 }
@@ -62,13 +63,13 @@ RETURNING s.user_id
 
 type RotateRefreshSessionParams struct {
 	NewTokenHash string
-	ExpiresAt    pgtype.Timestamptz
+	ExpiresAt    time.Time
 	OldTokenHash string
 }
 
-func (q *Queries) RotateRefreshSession(ctx context.Context, arg RotateRefreshSessionParams) (pgtype.UUID, error) {
+func (q *Queries) RotateRefreshSession(ctx context.Context, arg RotateRefreshSessionParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, rotateRefreshSession, arg.NewTokenHash, arg.ExpiresAt, arg.OldTokenHash)
-	var user_id pgtype.UUID
+	var user_id uuid.UUID
 	err := row.Scan(&user_id)
 	return user_id, err
 }

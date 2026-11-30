@@ -8,13 +8,14 @@ import (
 	"cardhub/backend/internal/token"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/uuid"
 )
 
 type contextKey struct{}
 
-func UserID(ctx context.Context) (string, bool) {
-	id, ok := ctx.Value(contextKey{}).(string)
-	return id, ok && id != ""
+func UserID(ctx context.Context) (uuid.UUID, bool) {
+	id, ok := ctx.Value(contextKey{}).(uuid.UUID)
+	return id, ok && id != uuid.Nil
 }
 
 func Authenticate(verifier *token.Verifier) func(http.Handler) http.Handler {
@@ -98,10 +99,10 @@ func RequireAuth(op huma.Operation) huma.Operation {
 	return op
 }
 
-func AuthenticatedUserID(ctx context.Context) (string, error) {
+func AuthenticatedUserID(ctx context.Context) (uuid.UUID, error) {
 	id, ok := UserID(ctx)
 	if !ok {
-		return "", huma.Error401Unauthorized("unauthorized")
+		return uuid.Nil, huma.Error401Unauthorized("unauthorized")
 	}
 	return id, nil
 }

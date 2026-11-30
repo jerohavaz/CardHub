@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	identity "cardhub/backend/internal/identity/service"
+
+	"github.com/google/uuid"
 )
 
 func (f *fixture) exec(query string, args ...any) {
@@ -18,6 +20,7 @@ func (f *fixture) exec(query string, args ...any) {
 		f.t.Fatal(err)
 	}
 }
+
 func (f *fixture) count(query string, args ...any) int {
 	f.t.Helper()
 	var n int
@@ -26,6 +29,7 @@ func (f *fixture) count(query string, args ...any) int {
 	}
 	return n
 }
+
 func (f *fixture) request(email string) identity.Challenge {
 	f.t.Helper()
 	c, err := f.svc.RequestAuthChallenge(f.ctx, email)
@@ -34,7 +38,8 @@ func (f *fixture) request(email string) identity.Challenge {
 	}
 	return c
 }
-func (f *fixture) challenge(id string) identity.AuthChallenge {
+
+func (f *fixture) challenge(id uuid.UUID) identity.AuthChallenge {
 	f.t.Helper()
 	c, err := f.store.Repositories().Challenges.GetByID(f.ctx, id)
 	if err != nil {
@@ -47,8 +52,12 @@ func (f *fixture) challenge(id string) identity.AuthChallenge {
 // and SQL time-based guards continue to use real PostgreSQL time.
 func (f *fixture) allowResend(email string) {
 	f.t.Helper()
-	f.exec("UPDATE auth_challenges SET created_at = LEAST(created_at, now() - interval '2 minutes') WHERE email = $1", email)
+	f.exec(
+		"UPDATE auth_challenges SET created_at = LEAST(created_at, now() - interval '2 minutes') WHERE email = $1",
+		email,
+	)
 }
+
 func (f *fixture) signIn(email string) (identity.User, identity.AuthResult) {
 	f.t.Helper()
 	c := f.request(email)
@@ -62,6 +71,7 @@ func (f *fixture) signIn(email string) (identity.User, identity.AuthResult) {
 	}
 	return u, r
 }
+
 func (f *fixture) http(method, path string, body any, access string, want int) *httptest.ResponseRecorder {
 	f.t.Helper()
 	var payload string
@@ -92,6 +102,7 @@ func (f *fixture) http(method, path string, body any, access string, want int) *
 	}
 	return rec
 }
+
 func decode[T any](t *testing.T, r *httptest.ResponseRecorder) T {
 	t.Helper()
 	var v T
@@ -100,12 +111,14 @@ func decode[T any](t *testing.T, r *httptest.ResponseRecorder) T {
 	}
 	return v
 }
+
 func requireError(t *testing.T, err, want error) {
 	t.Helper()
 	if !errors.Is(err, want) {
 		t.Fatalf("got %v, want %v", err, want)
 	}
 }
+
 func wrongCode(code string) string {
 	if code == "000000" {
 		return "000001"
@@ -128,15 +141,19 @@ func (m *captureMailer) send(email, code string, purpose identity.ChallengePurpo
 	}
 	return nil
 }
+
 func (m *captureMailer) SendSignInCode(_ context.Context, email, code string, _ int) error {
 	return m.send(email, code, identity.PurposeSignIn)
 }
+
 func (m *captureMailer) SendEmailChangeAuthorizationCode(_ context.Context, email, code string, _ int) error {
 	return m.send(email, code, identity.PurposeAuthorizeEmailChange)
 }
+
 func (m *captureMailer) SendNewEmailVerificationCode(_ context.Context, email, code string, _ int) error {
 	return m.send(email, code, identity.PurposeVerifyNewEmail)
 }
+
 func (m *captureMailer) SendEmailChanged(_ context.Context, email string) error {
 	m.changed = email
 	if m.failNotify {

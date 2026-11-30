@@ -206,12 +206,14 @@ func TestEnv(t *testing.T) {
 		t.Fatalf("fallback=%q", got)
 	}
 }
+
 func TestRequired(t *testing.T) {
 	t.Setenv("CARDHUB_REQUIRED_TEST", "")
 	if _, err := Required("CARDHUB_REQUIRED_TEST"); err == nil {
 		t.Fatal("expected missing variable error")
 	}
 }
+
 func TestDurationEnv(t *testing.T) {
 	t.Setenv("CARDHUB_DURATION_TEST", "2s")
 	if got, err := DurationEnv("CARDHUB_DURATION_TEST", time.Second); err != nil || got != 2*time.Second {

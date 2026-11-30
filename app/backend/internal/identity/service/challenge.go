@@ -7,10 +7,18 @@ import (
 	"time"
 
 	"cardhub/backend/internal/identity/otp"
+
+	"github.com/google/uuid"
 )
 
 // Call under the email advisory lock, before creating a challenge.
-func (s *Service) checkRequestLimit(ctx context.Context, r ChallengeRepository, email string, purpose ChallengePurpose, now time.Time) error {
+func (s *Service) checkRequestLimit(
+	ctx context.Context,
+	r ChallengeRepository,
+	email string,
+	purpose ChallengePurpose,
+	now time.Time,
+) error {
 	count, err := r.CountRecent(ctx, email, now.Add(-s.cfg.RateWindow))
 	if err != nil {
 		return err
@@ -35,8 +43,15 @@ func (s *Service) checkRequestLimit(ctx context.Context, r ChallengeRepository, 
 	return nil
 }
 
-func (s *Service) createChallenge(ctx context.Context, r ChallengeRepository, email string, purpose ChallengePurpose, requestID *string, now time.Time) (AuthChallenge, string, error) {
-	id, err := otp.ChallengeID()
+func (s *Service) createChallenge(
+	ctx context.Context,
+	r ChallengeRepository,
+	email string,
+	purpose ChallengePurpose,
+	requestID *uuid.UUID,
+	now time.Time,
+) (AuthChallenge, string, error) {
+	id, err := uuid.NewRandom()
 	if err != nil {
 		return AuthChallenge{}, "", err
 	}
@@ -45,8 +60,12 @@ func (s *Service) createChallenge(ctx context.Context, r ChallengeRepository, em
 		return AuthChallenge{}, "", err
 	}
 	challenge, err := r.Create(ctx, AuthChallenge{
-		ID: id, Email: email, Purpose: purpose, EmailChangeRequestID: requestID,
-		CodeMAC: otp.MAC(s.cfg.OTPSecret, id, string(purpose), code), ExpiresAt: now.Add(s.cfg.OTPTTL),
+		ID:                   id,
+		Email:                email,
+		Purpose:              purpose,
+		EmailChangeRequestID: requestID,
+		CodeMAC:              otp.MAC(s.cfg.OTPSecret, id.String(), string(purpose), code),
+		ExpiresAt:            now.Add(s.cfg.OTPTTL),
 	})
 	if err != nil {
 		return AuthChallenge{}, "", err
@@ -57,8 +76,17 @@ func (s *Service) createChallenge(ctx context.Context, r ChallengeRepository, em
 // verifyCode is called while holding both the email advisory lock and the
 // challenge row lock. rejected is a domain error to return AFTER committing;
 // err indicates a persistence failure and must roll back the transaction.
-func (s *Service) verifyCode(ctx context.Context, r ChallengeRepository, c AuthChallenge, code string, now time.Time) (rejected, err error) {
-	if c.ConsumedAt != nil || c.InvalidatedAt != nil || !c.ExpiresAt.After(now) || c.FailedAttempts >= s.cfg.MaxAttempts {
+func (s *Service) verifyCode(
+	ctx context.Context,
+	r ChallengeRepository,
+	c AuthChallenge,
+	code string,
+	now time.Time,
+) (rejected, err error) {
+	if c.ConsumedAt != nil ||
+		c.InvalidatedAt != nil ||
+		!c.ExpiresAt.After(now) ||
+		c.FailedAttempts >= s.cfg.MaxAttempts {
 		return ErrInvalidChallenge, nil
 	}
 	// Counts attempts on challenges created in the window, so include the OTP
@@ -70,7 +98,7 @@ func (s *Service) verifyCode(ctx context.Context, r ChallengeRepository, c AuthC
 	if failed >= s.cfg.MaxFailuresPerEmail {
 		return ErrRateLimited, nil
 	}
-	if !otp.Verify(s.cfg.OTPSecret, c.ID, string(c.Purpose), code, c.CodeMAC) {
+	if !otp.Verify(s.cfg.OTPSecret, c.ID.String(), string(c.Purpose), code, c.CodeMAC) {
 		if err := r.RecordFailure(ctx, c.ID, s.cfg.MaxAttempts); err != nil {
 			if errors.Is(err, ErrInvalidChallenge) {
 				return ErrInvalidChallenge, nil
@@ -88,7 +116,11 @@ func (s *Service) challengeResponse(c AuthChallenge) Challenge {
 	if seconds < 0 {
 		seconds = 0
 	}
-	return Challenge{ChallengeID: c.ID, ExpiresIn: seconds, ResendAfter: int32(s.cfg.ResendCooldown / time.Second)}
+	return Challenge{
+		ChallengeID: c.ID,
+		ExpiresIn:   seconds,
+		ResendAfter: int32(s.cfg.ResendCooldown / time.Second),
+	}
 }
 
 // Delivery occurs after commit: never hold PostgreSQL locks across SMTP I/O.

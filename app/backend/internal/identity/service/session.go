@@ -7,11 +7,17 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+
+	"github.com/google/uuid"
 )
 
 const refreshTokenBytes = 32
 
-func (s *Service) issueSession(ctx context.Context, sessions SessionRepository, userID string) (AuthTokens, error) {
+func (s *Service) issueSession(
+	ctx context.Context,
+	sessions SessionRepository,
+	userID uuid.UUID,
+) (AuthTokens, error) {
 	access, err := s.signer.Issue(userID)
 	if err != nil {
 		return AuthTokens{}, fmt.Errorf("issue access token: %w", err)
@@ -20,7 +26,12 @@ func (s *Service) issueSession(ctx context.Context, sessions SessionRepository, 
 	if err != nil {
 		return AuthTokens{}, err
 	}
-	if err := sessions.CreateSession(ctx, userID, hashRefreshToken(refresh), s.now().Add(s.cfg.RefreshTTL)); err != nil {
+	if err := sessions.CreateSession(
+		ctx,
+		userID,
+		hashRefreshToken(refresh),
+		s.now().Add(s.cfg.RefreshTTL),
+	); err != nil {
 		return AuthTokens{}, err
 	}
 	return AuthTokens{AccessToken: access, RefreshToken: refresh}, nil
@@ -36,7 +47,12 @@ func (s *Service) RefreshToken(ctx context.Context, oldRefreshToken string) (Aut
 	}
 	var result AuthTokens
 	err = s.tx.WithinTx(ctx, func(r Repositories) error {
-		userID, err := r.Sessions.RotateSession(ctx, hashRefreshToken(oldRefreshToken), hashRefreshToken(refresh), s.now().Add(s.cfg.RefreshTTL))
+		userID, err := r.Sessions.RotateSession(
+			ctx,
+			hashRefreshToken(oldRefreshToken),
+			hashRefreshToken(refresh),
+			s.now().Add(s.cfg.RefreshTTL),
+		)
 		if err != nil {
 			return err
 		}
@@ -61,8 +77,8 @@ func (s *Service) Logout(ctx context.Context, refreshToken string) error {
 }
 
 // userID must come from verified HTTP authentication context.
-func (s *Service) LogoutAll(ctx context.Context, userID string) error {
-	if !validID(userID) {
+func (s *Service) LogoutAll(ctx context.Context, userID uuid.UUID) error {
+	if userID == uuid.Nil {
 		return ErrInvalidID
 	}
 	return s.tx.WithinTx(ctx, func(r Repositories) error {
