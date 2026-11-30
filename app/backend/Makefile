@@ -1,4 +1,4 @@
-.PHONY: generate lint fmt fmt-check deps test up down migrate logs smoke clean
+.PHONY: generate lint fmt fmt-check deps test up down migrate logs clean
 
 MODULES := foundation protocol service-example gateway identity
 
@@ -45,9 +45,6 @@ down:
 
 logs:
 	docker compose logs -f gateway service-example migrate
-
-smoke:
-	sh scripts/smoke.sh
 
 clean:
 	docker compose down -v

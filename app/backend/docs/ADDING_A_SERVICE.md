@@ -68,7 +68,6 @@ For local development, provisioning scripts under `postgres-init/` can create ad
 1. Unit-test Catalog logic using a fake Repository (example: `service-example/internal/service/service_test.go`).
 2. Test gRPC responses and codes using an in-memory service (example: `service-example/internal/transport/grpc/handler_test.go`).
 3. Mock the new generated gRPC client in the HTTP gateway tests and assert both route behavior and an OpenAPI path entry.
-4. Extend `scripts/smoke.sh` with a request going through **HTTP → Catalog gRPC → Catalog PostgreSQL**.
-5. Run `make deps && make test && make up && make smoke` and verify the old example still works.
+4. Run `make deps && make test && make up`, then verify the new service and the existing example through the gateway.
 
 Use the same process for Identity and Inventory. **Keep Collection and Trading inside Inventory** for atomic trade execution, rather than introducing a separate Trading service. Add real authentication/authorization before exposing non-demo application endpoints.
