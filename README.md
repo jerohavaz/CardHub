@@ -4,7 +4,7 @@ A Pokémon card collection and trading application.
 
 ## Project Structure
 
-- [`app/backend/`](app/backend/README.md) — Go microservices, authentication, and PostgreSQL.
+- [`app/backend/`](app/backend/README.md) — Go service, authentication, and PostgreSQL.
 - [`app/frontend/`](app/frontend/README.md) — Frontend application.
 
 ## Getting Started
