@@ -1,112 +1,198 @@
-# CardHub backend — minimal Go microservice scaffold
+# Cardwise Backend
 
-This repository is **an executable architectural example**, not the complete CardHub backend. It demonstrates **HTTP/JSON → gateway/OpenAPI → gRPC/protobuf → service → PostgreSQL**, with structured logging, centralized SQL migrations, tests, and Docker Compose. It intentionally does **not** implement authentication, Pokémon catalog, inventory/trading, or object storage.
+A modular Go monolith using Chi, Huma, PostgreSQL, pgx, sqlc, Goose, and Zap.
 
-## Start
+## Requirements
 
-**Prerequisites:** Docker Engine + Compose v2, internet access for the first image/dependency downloads, `curl` for the smoke test. Native Go development needs Go **1.27+**; Buf is needed only when editing `.proto` files.
+- Go 1.27+
+- Docker with Docker Compose 5.3.0+
+- GNU Make
+- golangci-lint v2.14.0
 
-```bash
-# From backend/
-make up               # Builds gateway, example-service and Goose; starts PostgreSQL
-make smoke            # Creates a record via HTTP, fetches it, tests OpenAPI/404
-make logs             # Optional: inspect JSON logs
-make down             # Stop; keep the database volume
-# make clean          # CAUTION: stops everything and DELETES the local DB volume
+Install golangci-lint:
+
+```sh
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
 ```
 
-For the manual request sequence (once `make up` has completed):
+Ensure `$(go env GOPATH)/bin` is available in your `PATH`.
 
-```bash
-curl -fsS http://127.0.0.1:8080/healthz
-curl -fsS http://127.0.0.1:8080/openapi.json
-curl -fsS -X POST http://127.0.0.1:8080/v1/examples \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"Pikachu"}'
-# Copy id from the returned JSON:
-curl -fsS http://127.0.0.1:8080/v1/examples/<id>
+sqlc is version-pinned in the Makefile and does not require a separate installation.
+
+## Getting Started
+
+Copy the environment configuration:
+
+```sh
+cp .env.example .env
 ```
 
-Interactive documentation: **http://127.0.0.1:8080/docs**. OpenAPI JSON: **http://127.0.0.1:8080/openapi.json**, generated at runtime by Huma from the registered HTTP handlers and Go types; there is no hand-edited OpenAPI YAML file.
+Generate the required OTP secret:
 
-`docker compose up --build -d` automatically executes the **one-shot Goose migration container** after PostgreSQL is healthy. The gRPC service starts only after a successful migration. The gateway listens on **127.0.0.1:8080**. PostgreSQL and gRPC stay on the private Compose network.
+```sh
+openssl rand -hex 32
+```
 
-## Repository map
+Set `AUTH_OTP_SECRET` in `.env` to the generated value and configure the remaining credentials.
+
+Start the backend:
+
+```sh
+make up
+make logs
+```
+
+The API documentation is available at [localhost:8080/docs](http://localhost:8080/docs).
+
+Development mode simulates email delivery by logging verification codes. Production uses SMTP. Never expose development logs publicly.
+
+## Application Commands
+
+| Command | Description |
+|---|---|
+| `cardwise serve` | Validate configuration and start the HTTP API |
+| `cardwise migrate` | Apply embedded Goose migrations |
+| `cardwise init` | Create or validate the persistent Ed25519 signing key |
+
+Docker Compose executes provisioning through `pre_start` hooks before starting the application.
+
+## Development Commands
+
+| Command | Description |
+|---|---|
+| `make generate` | Generate the type-safe database API using sqlc |
+| `make tidy` | Resolve and clean Go dependencies |
+| `make fmt` | Format Go source files |
+| `make fmt-check` | Check formatting |
+| `make lint` | Run linters and static analysis |
+| `make vet` | Run Go static analysis |
+| `make test` | Run unit tests |
+| `make test-integration` | Run PostgreSQL integration tests |
+| `make test-race` | Run tests with race detection |
+| `make build` | Compile the backend executable |
+| `make up` | Build and start Docker containers |
+| `make down` | Stop Docker containers |
+| `make logs` | Follow backend logs |
+
+Generated sqlc files are committed to version control. Run `make generate` whenever SQL queries or database schemas change.
+
+Formatting uses gofumpt, goimports, and golines with a target line length of 100 columns. Generated files are excluded from formatting and linting.
+
+## Testing
+
+Run unit tests:
+
+```sh
+make test
+```
+
+Start a temporary PostgreSQL database for integration testing:
+
+```sh
+docker run --rm -d \
+  --name cardwise-test-db \
+  -e POSTGRES_DB=cardwise_test \
+  -e POSTGRES_USER=cardwise \
+  -e POSTGRES_PASSWORD=test-only \
+  -p 127.0.0.1:5433:5432 \
+  postgres:18.6-alpine
+```
+
+Configure the test database connection:
+
+```sh
+export TEST_DATABASE_URL="postgres://cardwise:test-only@localhost:5433/cardwise_test?sslmode=disable"
+```
+
+Once PostgreSQL is ready, run:
+
+```sh
+make test-integration
+make test-race
+```
+
+Integration tests automatically apply migrations and create and remove isolated database schemas.
+
+Stop and remove the temporary database:
+
+```sh
+docker stop cardwise-test-db
+```
+
+CI verifies generated code, formatting, dependency integrity, linting, unit tests, PostgreSQL integration tests, and compilation.
+
+## Project Structure
 
 ```text
 backend/
-├── gateway/                # Separate Go module: Chi + Huma HTTP gateway and gRPC client
-│   ├── cmd/gateway/        # Program entry point
-│   └── internal/           # HTTP API + gRPC client adapter
-├── service-example/        # Separate Go module: example business logic
-│   ├── cmd/service-example/# Program entry point
-│   └── internal/
-│       ├── service/        # Domain rules and repository interface
-│       ├── transport/grpc/ # gRPC handler
-│       └── postgres/       # SQL repository implementation
-├── protocol/               # Separate Go module: .proto source + generated client/server
-│   ├── proto/example/v1/
-│   ├── gen/example/v1/
-│   ├── buf.yaml
-│   └── buf.gen.yaml
-├── foundation/             # Separate Go module: config, Zap logging, gRPC, pgxpool
-├── migrations/example/     # Central location; isolated migration stream for this DB
-├── scripts/smoke.sh        # End-to-end HTTP integration smoke check
-├── docs/
-│   ├── ARCHITECTURE.md
-│   └── ADDING_A_SERVICE.md
+├── cmd/cardwise/           # Lifecycle commands and dependency wiring
+├── internal/
+│   ├── api/                # HTTP routing, middleware, and responses
+│   ├── config/             # Environment configuration
+│   ├── database/           # Connection pool, transactions, and sqlc
+│   ├── identity/           # Authentication, accounts, and sessions
+│   ├── example/            # Reference domain
+│   ├── integration/        # PostgreSQL and HTTP integration tests
+│   ├── token/              # JWT signing, verification, and keys
+│   └── logging/            # Structured logging
+├── migrations/             # Embedded Goose migrations
+├── .golangci.yaml
+├── .env.example
 ├── compose.yaml
-└── Makefile
+├── Dockerfile
+├── Makefile
+├── sqlc.yaml
+├── go.mod
+└── go.sum
 ```
 
-## Four independent Go modules
+## Database
 
-| Directory | Module name | Imports |
+Database access uses pgx and sqlc-generated queries. SQL definitions are organized by domain under `internal/database/queries`.
+
+Domain models and generated database models use consistent Go types:
+
+- `uuid.UUID` and `*uuid.UUID` for identifiers.
+- `time.Time` and `*time.Time` for timestamps.
+- `*string` for nullable strings.
+
+External identifiers are parsed at the HTTP boundary. JWT subjects remain strings.
+
+## Authentication
+
+Identity provides passwordless email authentication, username onboarding, rotating refresh sessions, and two-step email changes.
+
+Set these identity policies in `.env` for Docker Compose or in the backend process environment. Empty values use the defaults below. The backend validates the settings on startup.
+
+| Variable | Default | Policy |
 | --- | --- | --- |
-| `gateway` | `cardhub/backend/gateway` | `foundation`, `protocol` |
-| `service-example` | `cardhub/backend/service-example` | `foundation`, `protocol` |
-| `foundation` | `cardhub/backend/foundation` | Third-party infrastructure libraries only |
-| `protocol` | `cardhub/backend/protocol` | Protobuf/gRPC runtimes only |
+| `AUTH_OTP_TTL` | `10m` | Code lifetime, from 1 to 15 whole minutes |
+| `AUTH_RESEND_COOLDOWN` | `1m` | Minimum time between sends, in positive whole seconds below the OTP lifetime |
+| `AUTH_MAX_ATTEMPTS` | `5` | Verification attempts per challenge, from 1 to 10 |
+| `AUTH_RATE_WINDOW` | `1h` | Rolling rate-limit window, from the OTP lifetime up to 24 hours |
+| `AUTH_MAX_REQUESTS_PER_EMAIL` | `5` | Challenges per email per window, at least 1 |
+| `AUTH_MAX_REQUESTS_GLOBAL` | `1000` | Challenges across all email addresses per window, at least the per-email request limit |
+| `AUTH_MAX_FAILURES_PER_EMAIL` | `15` | Failed verifications per email per window, at least the per-challenge attempt limit |
+| `AUTH_EMAIL_CHANGE_TTL` | `30m` | Time to complete both email-change steps, from twice the OTP lifetime up to 1 hour |
+| `AUTH_REFRESH_TTL` | `720h` | Refresh session lifetime, a positive duration |
 
-There is **no root `go.mod` or `go.work`**. The two applications declare local `replace cardhub/backend/foundation => ../foundation` and `replace cardhub/backend/protocol => ../protocol` in their own module files, following TimBRA's approach. Dockerfiles use the *repository root* as their build context so relative replacements also resolve during Docker builds. Each module may have its own generated `go.sum`; run `make deps` with an online Go installation to generate/tidy them. The Dockerfiles also tidy during initial builds.
+Use Go duration strings such as `30s`, `10m`, or `2h` and decimal integers for counts. Existing deployments can keep using `REFRESH_TOKEN_TTL` when `AUTH_REFRESH_TTL` is unset or empty.
 
-## Developer commands
+PostgreSQL transactions, row locks, and advisory locks protect concurrent authentication operations. The global budget counts issued challenges, including failed email deliveries, rather than actual SMTP deliveries.
 
-```bash
-make deps        # Run `go mod tidy` in all four modules; requires Go 1.27+ / network
-make test        # Run Go unit tests in all four modules (no database required)
-make generate    # Regenerate protobuf and gRPC Go files (Buf + remote plugins; network)
-make lint        # Buf lint
-make migrate     # Re-run Goose on the example DB
-make smoke       # End-to-end test against the Compose stack
-```
+Revoking refresh sessions does not invalidate previously issued access tokens before their expiration.
 
-Buf code-generation plugins are pinned in `protocol/buf.gen.yaml`. `protocol/gen/**` is checked into the scaffold so users do not need Buf merely to run Docker. Regenerate after modifying a `.proto` file and commit the resulting `.pb.go` and `_grpc.pb.go` files. HTTP/OpenAPI generation is separate from protobuf code generation.
+## Deployment
 
-## HTTP endpoints
+The backend runs as a single non-root application container with a read-only filesystem and persistent Ed25519 signing-key storage.
 
-| HTTP | gRPC | Outcome |
-| --- | --- | --- |
-| `GET /healthz` | — | `200 ok` (gateway liveness only, not a DB readiness check) |
-| `GET /docs` | — | Interactive HTTP API documentation |
-| `GET /openapi.json` | — | Generated OpenAPI schema |
-| `POST /v1/examples` | `ExampleService.CreateExample` | HTTP `201` with `{id,name}` |
-| `GET /v1/examples/{id}` | `ExampleService.GetExample` | HTTP `200` or `404` |
+Traefik is managed externally and is responsible for:
 
-The gateway translates gRPC `InvalidArgument`, `NotFound`, `Unavailable`, and `DeadlineExceeded` into meaningful HTTP errors. The service applies its own validation and handles its own SQL errors; the gateway never connects to the database.
+- TLS termination
+- Reverse proxying
+- IP-based rate limiting
+- Request-body limits
 
-## Database and migrations
+Keep the backend inaccessible from the public internet except through the configured reverse proxy.
 
-A **single PostgreSQL instance** hosts the example database `cardhub_example`. SQL files are managed at `migrations/example/`, but only `service-example/internal/postgres` queries its tables. `migrate` is an explicit one-shot service; application startup never silently mutates its schema.
-
-When introducing real services, create `migrations/identity/`, `migrations/catalog/`, or `migrations/inventory/` **alongside separate databases and Goose migration histories** (rather than mixing ownership just because SQL files share a parent folder). See [how to add another service](docs/ADDING_A_SERVICE.md).
-
-## Scope and limitations
-
-- **Development only**: example routes deliberately have no JWT/authentication; do not publicly deploy them as-is.
-- Internal gRPC uses plaintext inside a trusted Docker network. Add TLS/mTLS for untrusted service networks.
-- Database credentials in Compose are example-only; use secret management outside local development.
-- The example uses `pgx` and direct SQL to avoid unnecessary ORM/sqlc setup. Both can be revisited as query volume grows.
-- `go.sum` files are normally produced by `make deps`; the provided environment lacked network module downloads. No claim of an already-verified Compose run is made in this package. Run `make up && make smoke` in a Docker-enabled environment to validate the full workflow.
-
-For rationale and component boundaries, read [architecture](docs/ARCHITECTURE.md).
+Never commit `.env`, private signing keys, or production credentials.

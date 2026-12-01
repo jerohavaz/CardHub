@@ -1,0 +1,53 @@
+version: "2"
+
+# ============================================================
+# Formatters
+# ============================================================
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+    - golines
+
+  settings:
+    gofumpt:
+      module-path: cardwise/backend
+
+    goimports:
+      local-prefixes:
+        - cardwise/backend
+
+    golines:
+      max-len: 100
+      tab-len: 4
+      shorten-comments: false
+      reformat-tags: false
+      chain-split-dots: true
+
+  exclusions:
+    generated: strict
+    paths:
+      - internal/database/generated/
+
+# ============================================================
+# Linters
+# ============================================================
+
+linters:
+  default: none
+
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - unused
+    - ineffassign
+    - errorlint
+    - bodyclose
+    - sqlclosecheck
+
+  exclusions:
+    generated: strict
+    paths:
+      - internal/database/generated/

@@ -1,7 +1,11 @@
 .git
 .gitignore
 .env
+.env.*
 *.zip
+*.test
+bin/
+coverage.out
 README.md
 docs/
 **/*_test.go
