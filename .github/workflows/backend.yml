@@ -87,3 +87,16 @@ jobs:
 
       - name: Build backend
         run: make build
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: app/backend
+          file: app/backend/Dockerfile
+          tags: cardwise-backend:ci
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
