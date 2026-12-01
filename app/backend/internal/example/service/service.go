@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	db "cardhub/backend/internal/database/generated"
+	db "cardwise/backend/internal/database/generated"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"

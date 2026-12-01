@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	db "cardhub/backend/internal/database/generated"
-	"cardhub/backend/internal/identity/service"
+	db "cardwise/backend/internal/database/generated"
+	"cardwise/backend/internal/identity/service"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	identity "cardhub/backend/internal/identity/service"
+	identity "cardwise/backend/internal/identity/service"
 )
 
 func TestAuthenticationHTTP(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"cardhub/backend/internal/identity/mailer"
+	"cardwise/backend/internal/identity/mailer"
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"

@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"cardhub/backend/internal/database"
-	db "cardhub/backend/internal/database/generated"
-	"cardhub/backend/internal/identity/service"
+	"cardwise/backend/internal/database"
+	db "cardwise/backend/internal/database/generated"
+	"cardwise/backend/internal/identity/service"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"

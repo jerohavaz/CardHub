@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"cardhub/backend/internal/config"
+	"cardwise/backend/internal/config"
 
 	"go.uber.org/zap"
 )

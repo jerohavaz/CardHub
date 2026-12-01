@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"cardhub/backend/internal/identity/otp"
-	identity "cardhub/backend/internal/identity/service"
+	"cardwise/backend/internal/identity/otp"
+	identity "cardwise/backend/internal/identity/service"
 
 	"github.com/google/uuid"
 )

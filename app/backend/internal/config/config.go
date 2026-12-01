@@ -75,8 +75,8 @@ func LoadServe() (Config, error) {
 		DatabaseURL: databaseURL,
 
 		JWTKeyPath:   keyPath,
-		JWTIssuer:    Env("JWT_ISSUER", "cardhub-identity"),
-		JWTAudience:  Env("JWT_AUDIENCE", "cardhub-api"),
+		JWTIssuer:    Env("JWT_ISSUER", "cardwise-identity"),
+		JWTAudience:  Env("JWT_AUDIENCE", "cardwise-api"),
 		JWTAccessTTL: accessTTL,
 
 		JWTRefreshTTL: refreshTTL,

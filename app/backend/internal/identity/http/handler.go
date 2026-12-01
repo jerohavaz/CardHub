@@ -3,7 +3,7 @@ package identityhttp
 import (
 	"time"
 
-	identity "cardhub/backend/internal/identity/service"
+	identity "cardwise/backend/internal/identity/service"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"

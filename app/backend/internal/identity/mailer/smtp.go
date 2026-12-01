@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"cardhub/backend/internal/config"
+	"cardwise/backend/internal/config"
 
 	smtp "github.com/wneessen/go-mail"
 )

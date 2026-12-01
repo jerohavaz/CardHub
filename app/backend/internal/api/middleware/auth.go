@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"cardhub/backend/internal/token"
+	"cardwise/backend/internal/token"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"

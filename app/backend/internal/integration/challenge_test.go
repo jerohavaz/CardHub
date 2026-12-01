@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	identity "cardhub/backend/internal/identity/service"
+	identity "cardwise/backend/internal/identity/service"
 )
 
 func TestFailedAttemptsPersist(t *testing.T) {

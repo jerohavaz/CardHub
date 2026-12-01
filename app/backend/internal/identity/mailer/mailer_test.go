@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"cardhub/backend/internal/config"
+	"cardwise/backend/internal/config"
 
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"

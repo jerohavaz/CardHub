@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"cardhub/backend/internal/api/response"
-	identity "cardhub/backend/internal/identity/service"
+	"cardwise/backend/internal/api/response"
+	identity "cardwise/backend/internal/identity/service"
 
 	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/zap"

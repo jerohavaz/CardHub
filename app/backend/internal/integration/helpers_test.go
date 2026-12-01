@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	identity "cardhub/backend/internal/identity/service"
+	identity "cardwise/backend/internal/identity/service"
 
 	"github.com/google/uuid"
 )

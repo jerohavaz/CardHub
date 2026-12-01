@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	"cardhub/backend/internal/api/middleware"
-	"cardhub/backend/internal/api/response"
-	example "cardhub/backend/internal/example/service"
+	"cardwise/backend/internal/api/middleware"
+	"cardwise/backend/internal/api/response"
+	example "cardwise/backend/internal/example/service"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"

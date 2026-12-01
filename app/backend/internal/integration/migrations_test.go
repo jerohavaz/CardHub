@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"cardhub/backend/migrations"
+	"cardwise/backend/migrations"
 
 	"github.com/jackc/pgx/v5/stdlib"
 )

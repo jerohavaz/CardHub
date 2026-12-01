@@ -13,8 +13,8 @@ func baseEnv(t *testing.T) {
 		"APP_ENV":           "development",
 		"DATABASE_URL":      "postgres://example",
 		"JWT_KEY_PATH":      "/test/key.pem",
-		"JWT_ISSUER":        "cardhub-identity",
-		"JWT_AUDIENCE":      "cardhub-api",
+		"JWT_ISSUER":        "cardwise-identity",
+		"JWT_AUDIENCE":      "cardwise-api",
 		"JWT_ACCESS_TTL":    "15m",
 		"REFRESH_TOKEN_TTL": "720h",
 		"AUTH_OTP_SECRET":   strings.Repeat("ab", 32),
@@ -198,33 +198,33 @@ func TestInitAndMigrationDoNotLoadServeSecrets(t *testing.T) {
 }
 
 func TestEnv(t *testing.T) {
-	t.Setenv("CARDHUB_CONFIG_TEST", "from-env")
-	if got := Env("CARDHUB_CONFIG_TEST", "fallback"); got != "from-env" {
+	t.Setenv("CARDWISE_CONFIG_TEST", "from-env")
+	if got := Env("CARDWISE_CONFIG_TEST", "fallback"); got != "from-env" {
 		t.Fatalf("Env()=%q", got)
 	}
-	if got := Env("CARDHUB_NONEXISTENT_TEST", "fallback"); got != "fallback" {
+	if got := Env("CARDWISE_NONEXISTENT_TEST", "fallback"); got != "fallback" {
 		t.Fatalf("fallback=%q", got)
 	}
 }
 
 func TestRequired(t *testing.T) {
-	t.Setenv("CARDHUB_REQUIRED_TEST", "")
-	if _, err := Required("CARDHUB_REQUIRED_TEST"); err == nil {
+	t.Setenv("CARDWISE_REQUIRED_TEST", "")
+	if _, err := Required("CARDWISE_REQUIRED_TEST"); err == nil {
 		t.Fatal("expected missing variable error")
 	}
 }
 
 func TestDurationEnv(t *testing.T) {
-	t.Setenv("CARDHUB_DURATION_TEST", "2s")
+	t.Setenv("CARDWISE_DURATION_TEST", "2s")
 	if got, err := DurationEnv(
-		"CARDHUB_DURATION_TEST",
+		"CARDWISE_DURATION_TEST",
 		time.Second,
 	); err != nil ||
 		got != 2*time.Second {
 		t.Fatalf("duration=%v err=%v", got, err)
 	}
-	t.Setenv("CARDHUB_DURATION_TEST", "-2s")
-	if _, err := DurationEnv("CARDHUB_DURATION_TEST", time.Second); err == nil {
+	t.Setenv("CARDWISE_DURATION_TEST", "-2s")
+	if _, err := DurationEnv("CARDWISE_DURATION_TEST", time.Second); err == nil {
 		t.Fatal("expected invalid duration error")
 	}
 }

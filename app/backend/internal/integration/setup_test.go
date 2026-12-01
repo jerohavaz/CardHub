@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"cardhub/backend/internal/api"
-	db "cardhub/backend/internal/database/generated"
-	exampleservice "cardhub/backend/internal/example/service"
-	identity "cardhub/backend/internal/identity/service"
-	identitystore "cardhub/backend/internal/identity/store"
-	"cardhub/backend/internal/token"
-	"cardhub/backend/migrations"
+	"cardwise/backend/internal/api"
+	db "cardwise/backend/internal/database/generated"
+	exampleservice "cardwise/backend/internal/example/service"
+	identity "cardwise/backend/internal/identity/service"
+	identitystore "cardwise/backend/internal/identity/store"
+	"cardwise/backend/internal/token"
+	"cardwise/backend/migrations"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -27,8 +27,8 @@ import (
 )
 
 const (
-	testIssuer   = "cardhub-identity"
-	testAudience = "cardhub-api"
+	testIssuer   = "cardwise-identity"
+	testAudience = "cardwise-api"
 	testEmail    = "integration@example.com"
 )
 

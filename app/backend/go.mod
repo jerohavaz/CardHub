@@ -1,4 +1,4 @@
-module cardhub/backend
+module cardwise/backend
 
 go 1.27
 

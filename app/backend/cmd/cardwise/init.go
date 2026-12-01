@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"cardhub/backend/internal/config"
-	"cardhub/backend/internal/logging"
-	"cardhub/backend/internal/token"
+	"cardwise/backend/internal/config"
+	"cardwise/backend/internal/logging"
+	"cardwise/backend/internal/token"
 
 	"go.uber.org/zap"
 )

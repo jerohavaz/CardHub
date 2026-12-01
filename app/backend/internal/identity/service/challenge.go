@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"cardhub/backend/internal/identity/otp"
+	"cardwise/backend/internal/identity/otp"
 
 	"github.com/google/uuid"
 )

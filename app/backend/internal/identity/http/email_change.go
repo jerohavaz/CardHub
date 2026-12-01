@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"cardhub/backend/internal/api/middleware"
-	identity "cardhub/backend/internal/identity/service"
+	"cardwise/backend/internal/api/middleware"
+	identity "cardwise/backend/internal/identity/service"
 
 	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/zap"

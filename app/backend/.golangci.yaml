@@ -12,11 +12,11 @@ formatters:
 
   settings:
     gofumpt:
-      module-path: cardhub/backend
+      module-path: cardwise/backend
 
     goimports:
       local-prefixes:
-        - cardhub/backend
+        - cardwise/backend
 
     golines:
       max-len: 100

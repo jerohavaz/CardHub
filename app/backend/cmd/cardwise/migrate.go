@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 
-	"cardhub/backend/internal/config"
-	"cardhub/backend/internal/logging"
-	"cardhub/backend/migrations"
+	"cardwise/backend/internal/config"
+	"cardwise/backend/internal/logging"
+	"cardwise/backend/migrations"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )

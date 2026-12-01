@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	testIssuer   = "cardhub-identity"
-	testAudience = "cardhub-api"
+	testIssuer   = "cardwise-identity"
+	testAudience = "cardwise-api"
 	testUserID   = "123e4567-e89b-12d3-a456-426614174000"
 )
 

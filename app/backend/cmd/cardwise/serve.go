@@ -4,16 +4,16 @@ import (
 	"context"
 	"fmt"
 
-	"cardhub/backend/internal/api"
-	"cardhub/backend/internal/config"
-	"cardhub/backend/internal/database"
-	db "cardhub/backend/internal/database/generated"
-	exampleservice "cardhub/backend/internal/example/service"
-	"cardhub/backend/internal/identity/mailer"
-	identityservice "cardhub/backend/internal/identity/service"
-	identitystore "cardhub/backend/internal/identity/store"
-	"cardhub/backend/internal/logging"
-	"cardhub/backend/internal/token"
+	"cardwise/backend/internal/api"
+	"cardwise/backend/internal/config"
+	"cardwise/backend/internal/database"
+	db "cardwise/backend/internal/database/generated"
+	exampleservice "cardwise/backend/internal/example/service"
+	"cardwise/backend/internal/identity/mailer"
+	identityservice "cardwise/backend/internal/identity/service"
+	identitystore "cardwise/backend/internal/identity/store"
+	"cardwise/backend/internal/logging"
+	"cardwise/backend/internal/token"
 )
 
 func runServe(ctx context.Context) error {
