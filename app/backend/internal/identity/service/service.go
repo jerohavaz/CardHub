@@ -1,15 +1,30 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
 
-	"cardwise/backend/internal/identity/mailer"
-
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
+
+// Sender is the delivery contract implemented by SMTP and development mailers.
+type Sender interface {
+	SendSignInCode(ctx context.Context, recipient, code string, expiresInMinutes int) error
+	SendEmailChangeAuthorizationCode(
+		ctx context.Context,
+		recipient, code string,
+		expiresInMinutes int,
+	) error
+	SendNewEmailVerificationCode(
+		ctx context.Context,
+		recipient, code string,
+		expiresInMinutes int,
+	) error
+	SendEmailChanged(ctx context.Context, previousEmail string) error
+}
 
 // TokenSigner is implemented by the existing token.Signer.
 type TokenSigner interface {
@@ -19,7 +34,7 @@ type TokenSigner interface {
 type Service struct {
 	repos  Repositories
 	tx     TransactionManager
-	mailer mailer.Sender
+	mailer Sender
 	signer TokenSigner
 	cfg    Config
 	log    *zap.Logger
@@ -29,7 +44,7 @@ type Service struct {
 func New(
 	repos Repositories,
 	tx TransactionManager,
-	sender mailer.Sender,
+	sender Sender,
 	signer TokenSigner,
 	cfg Config,
 	logger *zap.Logger,

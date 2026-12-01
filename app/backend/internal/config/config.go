@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	identityservice "cardwise/backend/internal/identity/service"
 )
 
 type Config struct {
@@ -21,11 +23,8 @@ type Config struct {
 	JWTAudience  string
 	JWTAccessTTL time.Duration
 
-	// Refresh sessions
-	JWTRefreshTTL time.Duration
-
-	// OTP authentication
-	OTPSecret []byte
+	// Identity policies
+	Identity identityservice.Config
 
 	// SMTP (production only)
 	SMTP SMTPConfig
@@ -55,17 +54,9 @@ func LoadServe() (Config, error) {
 		return Config{}, err
 	}
 
-	refreshTTL, err := DurationEnv(
-		"REFRESH_TOKEN_TTL",
-		30*24*time.Hour,
-	)
+	identity, err := loadIdentity()
 	if err != nil {
-		return Config{}, err
-	}
-
-	otpSecret, err := loadOTPSecret()
-	if err != nil {
-		return Config{}, err
+		return Config{}, fmt.Errorf("load identity configuration: %w", err)
 	}
 
 	cfg := Config{
@@ -79,9 +70,7 @@ func LoadServe() (Config, error) {
 		JWTAudience:  Env("JWT_AUDIENCE", "cardwise-api"),
 		JWTAccessTTL: accessTTL,
 
-		JWTRefreshTTL: refreshTTL,
-
-		OTPSecret: otpSecret,
+		Identity: identity,
 	}
 
 	if appEnv.IsProduction() {
@@ -115,8 +104,8 @@ func (c Config) Validate() error {
 		return errors.New("JWT_ACCESS_TTL must be positive")
 	}
 
-	if c.JWTRefreshTTL <= 0 {
-		return errors.New("REFRESH_TOKEN_TTL must be positive")
+	if err := c.Identity.Validate(); err != nil {
+		return fmt.Errorf("invalid identity configuration: %w", err)
 	}
 
 	return nil

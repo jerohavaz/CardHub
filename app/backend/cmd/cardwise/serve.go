@@ -58,7 +58,7 @@ func runServe(ctx context.Context) error {
 		store,
 		sender,
 		signer,
-		identityservice.DefaultConfig(cfg.OTPSecret, cfg.JWTRefreshTTL),
+		cfg.Identity,
 		logger,
 	)
 	if err != nil {

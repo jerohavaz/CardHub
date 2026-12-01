@@ -18,7 +18,7 @@ type Config struct {
 	RefreshTTL          time.Duration
 }
 
-func DefaultConfig(secret []byte, refreshTTL time.Duration) Config {
+func DefaultConfig(secret []byte) Config {
 	return Config{
 		OTPSecret:           secret,
 		OTPTTL:              10 * time.Minute,
@@ -26,10 +26,10 @@ func DefaultConfig(secret []byte, refreshTTL time.Duration) Config {
 		MaxAttempts:         5,
 		RateWindow:          time.Hour,
 		MaxRequestsPerEmail: 5,
-		MaxRequestsGlobal:   120,
+		MaxRequestsGlobal:   1000,
 		MaxFailuresPerEmail: 15,
 		EmailChangeTTL:      30 * time.Minute,
-		RefreshTTL:          refreshTTL,
+		RefreshTTL:          30 * 24 * time.Hour,
 	}
 }
 

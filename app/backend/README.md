@@ -162,7 +162,21 @@ External identifiers are parsed at the HTTP boundary. JWT subjects remain string
 
 Identity provides passwordless email authentication, username onboarding, rotating refresh sessions, and two-step email changes.
 
-OTP issuance is protected by resend cooldowns, verification attempt limits, per-email rate limits, and a global budget of 120 challenges per rolling hour.
+Set these identity policies in `.env` for Docker Compose or in the backend process environment. Empty values use the defaults below. The backend validates the settings on startup.
+
+| Variable | Default | Policy |
+| --- | --- | --- |
+| `AUTH_OTP_TTL` | `10m` | Code lifetime, from 1 to 15 whole minutes |
+| `AUTH_RESEND_COOLDOWN` | `1m` | Minimum time between sends, in positive whole seconds below the OTP lifetime |
+| `AUTH_MAX_ATTEMPTS` | `5` | Verification attempts per challenge, from 1 to 10 |
+| `AUTH_RATE_WINDOW` | `1h` | Rolling rate-limit window, from the OTP lifetime up to 24 hours |
+| `AUTH_MAX_REQUESTS_PER_EMAIL` | `5` | Challenges per email per window, at least 1 |
+| `AUTH_MAX_REQUESTS_GLOBAL` | `1000` | Challenges across all email addresses per window, at least the per-email request limit |
+| `AUTH_MAX_FAILURES_PER_EMAIL` | `15` | Failed verifications per email per window, at least the per-challenge attempt limit |
+| `AUTH_EMAIL_CHANGE_TTL` | `30m` | Time to complete both email-change steps, from twice the OTP lifetime up to 1 hour |
+| `AUTH_REFRESH_TTL` | `720h` | Refresh session lifetime, a positive duration |
+
+Use Go duration strings such as `30s`, `10m`, or `2h` and decimal integers for counts. Existing deployments can keep using `REFRESH_TOKEN_TTL` when `AUTH_REFRESH_TTL` is unset or empty.
 
 PostgreSQL transactions, row locks, and advisory locks protect concurrent authentication operations. The global budget counts issued challenges, including failed email deliveries, rather than actual SMTP deliveries.
 

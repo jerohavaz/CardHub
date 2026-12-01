@@ -10,14 +10,24 @@ func baseEnv(t *testing.T) {
 	t.Helper()
 
 	for key, value := range map[string]string{
-		"APP_ENV":           "development",
-		"DATABASE_URL":      "postgres://example",
-		"JWT_KEY_PATH":      "/test/key.pem",
-		"JWT_ISSUER":        "cardwise-identity",
-		"JWT_AUDIENCE":      "cardwise-api",
-		"JWT_ACCESS_TTL":    "15m",
-		"REFRESH_TOKEN_TTL": "720h",
-		"AUTH_OTP_SECRET":   strings.Repeat("ab", 32),
+		"APP_ENV":                     "development",
+		"DATABASE_URL":                "postgres://example",
+		"JWT_KEY_PATH":                "/test/key.pem",
+		"JWT_ISSUER":                  "cardwise-identity",
+		"JWT_AUDIENCE":                "cardwise-api",
+		"JWT_ACCESS_TTL":              "15m",
+		"REFRESH_TOKEN_TTL":           "",
+		"AUTH_OTP_TTL":                "",
+		"AUTH_RESEND_COOLDOWN":        "",
+		"AUTH_MAX_ATTEMPTS":           "",
+		"AUTH_RATE_WINDOW":            "",
+		"AUTH_MAX_REQUESTS_PER_EMAIL": "",
+		"AUTH_MAX_REQUESTS_GLOBAL":    "",
+		"AUTH_MAX_FAILURES_PER_EMAIL": "",
+		"AUTH_EMAIL_CHANGE_TTL":       "",
+		"AUTH_REFRESH_TTL":            "",
+
+		"AUTH_OTP_SECRET": strings.Repeat("ab", 32),
 
 		"SMTP_HOST":      "",
 		"SMTP_PORT":      "invalid",
@@ -48,7 +58,7 @@ func TestDevelopmentIgnoresSMTP(t *testing.T) {
 		t.Fatal("SMTP must not be configured in development")
 	}
 
-	if len(cfg.OTPSecret) != 32 {
+	if len(cfg.Identity.OTPSecret) != 32 {
 		t.Fatal("unexpected OTP secret length")
 	}
 }
@@ -158,8 +168,8 @@ func TestValidOTPSecret(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(cfg.OTPSecret) != 32 {
-		t.Errorf("expected 32-byte OTP secret, got %d", len(cfg.OTPSecret))
+	if len(cfg.Identity.OTPSecret) != 32 {
+		t.Errorf("expected 32-byte OTP secret, got %d", len(cfg.Identity.OTPSecret))
 	}
 }
 

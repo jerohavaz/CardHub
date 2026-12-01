@@ -137,7 +137,8 @@ func setup(t *testing.T) *fixture {
 	if _, err := rand.Read(secret); err != nil {
 		t.Fatal(err)
 	}
-	cfg := identity.DefaultConfig(secret, time.Hour)
+	cfg := identity.DefaultConfig(secret)
+	cfg.RefreshTTL = time.Hour
 	store := identitystore.NewStore(pool)
 	mail := &captureMailer{}
 	controlled := &controllableSigner{Signer: signer}

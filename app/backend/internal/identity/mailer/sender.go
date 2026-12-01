@@ -1,27 +1,14 @@
 package mailer
 
 import (
-	"context"
 	"net/mail"
 	"strings"
+
+	"cardwise/backend/internal/identity/service"
 )
 
-// Sender is the delivery contract implemented by SMTP and development mailers.
-// Authentication services can depend on this interface rather than a transport.
-type Sender interface {
-	SendSignInCode(ctx context.Context, recipient, code string, expiresInMinutes int) error
-	SendEmailChangeAuthorizationCode(
-		ctx context.Context,
-		recipient, code string,
-		expiresInMinutes int,
-	) error
-	SendNewEmailVerificationCode(
-		ctx context.Context,
-		recipient, code string,
-		expiresInMinutes int,
-	) error
-	SendEmailChanged(ctx context.Context, previousEmail string) error
-}
+// Sender is the delivery contract used by the identity service.
+type Sender = service.Sender
 
 // validMailbox accepts a single bare email address, not a display name or list.
 func validMailbox(value string) bool {
