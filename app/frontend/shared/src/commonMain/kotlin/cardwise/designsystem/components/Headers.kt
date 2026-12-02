@@ -15,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.theme.CardwiseTheme
+import org.jetbrains.compose.resources.stringResource
+import cardwise.shared.generated.resources.Res
+import cardwise.shared.generated.resources.action_back
 
 /** Header of the main tabs: overline, title, subtitle and an optional action on the right. */
 @Composable
@@ -55,7 +58,7 @@ fun BackHeader(
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircleIconButton(CardwiseIcon.ChevronLeft, onClick = onBack, contentDescription = "Zurück")
+        CircleIconButton(CardwiseIcon.ChevronLeft, onClick = onBack, contentDescription = stringResource(Res.string.action_back))
         Text(
             text = title,
             style = CardwiseTheme.typography.titleSmall,

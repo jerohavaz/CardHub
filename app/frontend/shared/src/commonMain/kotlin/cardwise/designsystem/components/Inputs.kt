@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.icons.IconImage
 import cardwise.designsystem.theme.CardwiseTheme
+import org.jetbrains.compose.resources.stringResource
+import cardwise.shared.generated.resources.Res
+import cardwise.shared.generated.resources.action_open_filter
 
 /** Base input field. Used by [SearchField] and [CardwiseTextField]. */
 @Composable
@@ -104,7 +107,7 @@ fun SearchField(
                         .clickable(role = Role.Button, onClick = onClick),
                     contentAlignment = Alignment.Center,
                 ) {
-                    IconImage(CardwiseIcon.Sliders, tint = colors.blue, size = 18.dp, contentDescription = "Filter öffnen")
+                    IconImage(CardwiseIcon.Sliders, tint = colors.blue, size = 18.dp, contentDescription = stringResource(Res.string.action_open_filter))
                 }
             }
         },

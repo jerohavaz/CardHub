@@ -26,14 +26,22 @@ import androidx.compose.ui.unit.dp
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.icons.IconImage
 import cardwise.designsystem.theme.CardwiseTheme
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import cardwise.shared.generated.resources.Res
+import cardwise.shared.generated.resources.nav_pokedex
+import cardwise.shared.generated.resources.nav_trading
+import cardwise.shared.generated.resources.nav_collection
+import cardwise.shared.generated.resources.nav_friends
+import cardwise.shared.generated.resources.nav_profile
 
 /** The five main tabs of the app. */
-enum class MainTab(val label: String, val icon: CardwiseIcon) {
-    Pokedex("Pokédex", CardwiseIcon.Home),
-    Trading("Trading", CardwiseIcon.Trade),
-    Collection("Sammlung", CardwiseIcon.Layers),
-    Friends("Freunde", CardwiseIcon.Users),
-    Profile("Profil", CardwiseIcon.User),
+enum class MainTab(val label: StringResource, val icon: CardwiseIcon) {
+    Pokedex(Res.string.nav_pokedex, CardwiseIcon.Home),
+    Trading(Res.string.nav_trading, CardwiseIcon.Trade),
+    Collection(Res.string.nav_collection, CardwiseIcon.Layers),
+    Friends(Res.string.nav_friends, CardwiseIcon.Users),
+    Profile(Res.string.nav_profile, CardwiseIcon.User),
 }
 
 // Figma uses 82 % opacity + blur; without blur we use a higher opacity so it stays readable
@@ -85,7 +93,7 @@ private fun NavItem(tab: MainTab, selected: Boolean, onClick: () -> Unit, modifi
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         IconImage(tab.icon, tint = content, size = 20.dp)
-        Text(tab.label, style = CardwiseTheme.typography.badge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = content)
+        Text(stringResource(tab.label), style = CardwiseTheme.typography.badge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = content)
     }
 }
 

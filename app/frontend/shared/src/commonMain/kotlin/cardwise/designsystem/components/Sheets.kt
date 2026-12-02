@@ -23,6 +23,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.theme.CardwiseTheme
+import org.jetbrains.compose.resources.stringResource
+import cardwise.shared.generated.resources.Res
+import cardwise.shared.generated.resources.action_close
+import cardwise.shared.generated.resources.action_cancel
 
 /**
  * Bottom sheet with handle, title, close button and content.
@@ -68,7 +72,7 @@ private fun SheetLayout(
     Column(modifier.fillMaxWidth().padding(horizontal = 21.dp).padding(bottom = 30.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 19.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = CardwiseTheme.typography.title, color = CardwiseTheme.colors.text, modifier = Modifier.weight(1f))
-            CardwiseIconButton(CardwiseIcon.Close, onClick = onDismiss, contentDescription = "Schließen")
+            CardwiseIconButton(CardwiseIcon.Close, onClick = onDismiss, contentDescription = stringResource(Res.string.action_close))
         }
         content()
     }
@@ -83,7 +87,7 @@ fun ConfirmSheet(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     destructive: Boolean = true,
-    cancelText: String = "Abbrechen",
+    cancelText: String = stringResource(Res.string.action_cancel),
 ) {
     BottomSheet(title = title, onDismiss = onDismiss) {
         ConfirmContent(message, confirmText, onConfirm, onDismiss, destructive, cancelText)
