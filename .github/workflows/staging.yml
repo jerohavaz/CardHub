@@ -2,7 +2,7 @@ name: Staging deployment
 
 on:
   push:
-    branches: [feat/17-18-backend-staging-deployment]
+    branches: [dev]
 
 permissions:
   contents: read
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/feat/17-18-backend-staging-deployment'
+    if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: staging
