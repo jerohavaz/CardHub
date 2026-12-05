@@ -37,7 +37,7 @@ build:
 	go build -trimpath -o bin/cardwise ./cmd/cardwise
 
 up:
-	docker compose up --build -d
+	docker compose -f compose.yaml -f compose.dev.yaml up --build -d
 
 down:
 	docker compose down
