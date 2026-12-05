@@ -2,7 +2,7 @@ name: Staging deployment
 
 on:
   push:
-    branches: [dev]
+    branches: [feat/17-18-backend-staging-deployment]
 
 permissions:
   contents: read
