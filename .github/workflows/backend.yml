@@ -2,13 +2,9 @@ name: Backend CI
 
 on:
   push:
-    paths:
-      - "app/backend/**"
-      - ".github/workflows/backend.yml"
+    branches: [dev, main]
   pull_request:
-    paths:
-      - "app/backend/**"
-      - ".github/workflows/backend.yml"
+    branches: [dev, main]
 
 permissions:
   contents: read
