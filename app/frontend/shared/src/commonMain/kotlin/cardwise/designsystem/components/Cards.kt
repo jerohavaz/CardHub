@@ -32,6 +32,10 @@ import androidx.compose.ui.unit.dp
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.icons.IconImage
 import cardwise.designsystem.theme.CardwiseTheme
+import org.jetbrains.compose.resources.stringResource
+import cardwise.shared.generated.resources.Res
+import cardwise.shared.generated.resources.card_details
+import cardwise.shared.generated.resources.card_add_to_collection
 
 /** Aspect ratio of a real trading card (63 × 88 mm). */
 const val CardAspectRatio = 63f / 88f
@@ -107,7 +111,7 @@ fun CardTile(
             .clip(shape)
             .background(colors.surface, shape)
             .border(1.dp, colors.line, shape)
-            .clickable(onClickLabel = "Details zu $name", onClick = onClick)
+            .clickable(onClickLabel = stringResource(Res.string.card_details, name), onClick = onClick)
             .padding(start = 9.dp, end = 9.dp, top = 9.dp, bottom = 12.dp),
     ) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { artwork() }
@@ -125,7 +129,7 @@ fun CardTile(
         Text(meta, style = CardwiseTheme.typography.badge.copy(fontWeight = null), color = colors.muted, modifier = Modifier.padding(top = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(price, style = CardwiseTheme.typography.label, color = colors.text, modifier = Modifier.weight(1f))
-            AddButton(onClick = onAdd, contentDescription = "$name zur Sammlung hinzufügen")
+            AddButton(onClick = onAdd, contentDescription = stringResource(Res.string.card_add_to_collection, name))
         }
     }
 }

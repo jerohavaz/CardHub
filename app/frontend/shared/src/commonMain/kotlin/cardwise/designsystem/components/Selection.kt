@@ -34,6 +34,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cardwise.designsystem.theme.Spacing
 import cardwise.designsystem.theme.CardwiseTheme
+import org.jetbrains.compose.resources.stringResource
+import cardwise.shared.generated.resources.Res
+import cardwise.shared.generated.resources.action_quantity_decrease
+import cardwise.shared.generated.resources.action_quantity_increase
 
 /** Filter chip, e.g. for card types. */
 @Composable
@@ -143,14 +147,14 @@ fun Stepper(
         horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StepperButton("−", enabled = value > min, contentDescription = "Anzahl verringern") { onValueChange(value - 1) }
+        StepperButton("−", enabled = value > min, contentDescription = stringResource(Res.string.action_quantity_decrease)) { onValueChange(value - 1) }
         Text(
             text = value.toString(),
             style = CardwiseTheme.typography.button,
             color = colors.text,
             modifier = Modifier.defaultMinSize(minWidth = 12.dp),
         )
-        StepperButton("+", enabled = value < max, contentDescription = "Anzahl erhöhen") { onValueChange(value + 1) }
+        StepperButton("+", enabled = value < max, contentDescription = stringResource(Res.string.action_quantity_increase)) { onValueChange(value + 1) }
     }
 }
 
