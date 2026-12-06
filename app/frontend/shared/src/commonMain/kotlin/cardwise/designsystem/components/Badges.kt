@@ -27,7 +27,7 @@ private fun CardwiseColors.badgeColors(tone: BadgeTone): Pair<Color, Color> = wh
     BadgeTone.Warning -> warningSoft to warning
     BadgeTone.Gold -> goldSoft to gold
     BadgeTone.Neutral -> neutralSoft to muted
-    BadgeTone.Success -> Color(0xFFE3F6EE) to success
+    BadgeTone.Success -> successSoft to success
     BadgeTone.Danger -> dangerSoft to danger
 }
 

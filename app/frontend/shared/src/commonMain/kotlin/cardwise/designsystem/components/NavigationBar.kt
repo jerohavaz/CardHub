@@ -44,11 +44,6 @@ enum class MainTab(val label: StringResource, val icon: CardwiseIcon) {
     Profile(Res.string.nav_profile, CardwiseIcon.User),
 }
 
-// Figma uses 82 % opacity + blur; without blur we use a higher opacity so it stays readable
-private val NavBackground = Color(0xF0F9FBFF)
-private val NavBorder = Color(0x6BB4C1DA)
-private val NavShadow = Color(0x21364E78)
-
 /**
  * Floating bottom navigation bar.
  * It overlaps the content, so screens need about 110 dp of bottom padding.
@@ -64,10 +59,10 @@ fun MainNavigationBar(
         modifier = modifier
             .widthIn(max = 420.dp)
             .height(67.dp)
-            .shadow(elevation = 14.dp, shape = shape, ambientColor = NavShadow, spotColor = NavShadow)
+            .shadow(elevation = 14.dp, shape = shape, ambientColor = CardwiseTheme.colors.navShadow, spotColor = CardwiseTheme.colors.navShadow)
             .clip(shape)
-            .background(NavBackground, shape)
-            .border(1.dp, NavBorder, shape)
+            .background(CardwiseTheme.colors.navBackground, shape)
+            .border(1.dp, CardwiseTheme.colors.navBorder, shape)
             .padding(start = 5.dp, end = 5.dp, top = 6.dp, bottom = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {

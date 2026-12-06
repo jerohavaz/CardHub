@@ -107,7 +107,7 @@ fun CardTile(
     val shape = CardwiseTheme.shapes.card
     Column(
         modifier = modifier
-            .shadow(1.dp, shape, ambientColor = ShadowColor, spotColor = ShadowColor)
+            .shadow(1.dp, shape, ambientColor = CardwiseTheme.colors.shadow, spotColor = CardwiseTheme.colors.shadow)
             .clip(shape)
             .background(colors.surface, shape)
             .border(1.dp, colors.line, shape)
@@ -201,7 +201,7 @@ fun HeroBanner(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFFDCE9FF), Color(0xFFAECBFF))), shape),
+            .background(Brush.linearGradient(listOf(colors.heroGradientStart, colors.heroGradientEnd)), shape),
     ) {
         // Decorative circles in the top right
         Box(
