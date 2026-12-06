@@ -4,6 +4,69 @@ x-database: &database
   DATABASE_URL: postgres://${POSTGRES_USER:?required}:${POSTGRES_PASSWORD:?required}@postgres:5432/${POSTGRES_DB:?required}?sslmode=disable
 
 services:
+  traefik:
+    image: traefik:v3.7
+    profiles: [production]
+    pre_start:
+      - image: certbot/certbot:v5.5.0
+        entrypoint: ["python", "-c"]
+        command:
+          - |
+            from pathlib import Path
+            import os
+            target = Path("/etc/traefik/dynamic/routes.yaml")
+            temporary = target.with_suffix(".tmp")
+            temporary.write_bytes(Path("/config/routes.yaml").read_bytes())
+            os.chmod(temporary, 0o600)
+            temporary.replace(target)
+        volumes:
+          - ./traefik/dynamic.yaml:/config/routes.yaml:ro
+          - traefik_dynamic:/etc/traefik/dynamic:rw
+    command:
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --entrypoints.web.address=:8080
+      - --entrypoints.websecure.address=:8443
+      - --api.dashboard=false
+      - --accesslog=true
+      - --accesslog.format=json
+      - --accesslog.fields.headers.defaultmode=drop
+      - --log.level=INFO
+    environment:
+      API_IP: ${API_IP:-}
+    ports:
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - traefik_dynamic:/etc/traefik/dynamic:ro
+      - traefik_certs:/certs:ro
+    networks: [edge, acme]
+    depends_on: [backend]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  certbot:
+    image: certbot/certbot:v5.5.0
+    profiles: [production]
+    entrypoint: ["python", "/scripts/certificates.py"]
+    environment:
+      API_IP: ${API_IP:-}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      ACME_STAGING: ${ACME_STAGING:-false}
+    volumes:
+      - ./traefik/certificates.py:/scripts/certificates.py:ro
+      - certbot_state:/etc/letsencrypt
+      - traefik_dynamic:/dynamic
+      - traefik_certs:/certs
+    networks: [acme]
+    depends_on: [traefik]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
   postgres:
     image: postgres:18.6-alpine
     environment:
@@ -17,6 +80,7 @@ services:
       retries: 15
     volumes:
       - postgres_data:/var/lib/postgresql
+    networks: [database]
     restart: unless-stopped
 
   backend:
@@ -62,14 +126,22 @@ services:
       postgres:
         condition: service_healthy
     expose: ["8080"]
-    ports:
-      - "127.0.0.1:8080:8080"
+    networks: [edge, database]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     stop_grace_period: 45s
     restart: unless-stopped
 
+networks:
+  edge:
+  acme:
+  database:
+    internal: true
+
 volumes:
+  certbot_state:
+  traefik_dynamic:
+  traefik_certs:
   postgres_data:
   jwt_private:
