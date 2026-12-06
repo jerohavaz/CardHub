@@ -61,7 +61,7 @@ private fun FieldContainer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(46.dp)
-                    .shadow(1.dp, shape, ambientColor = ShadowColor, spotColor = ShadowColor)
+                    .shadow(1.dp, shape, ambientColor = CardwiseTheme.colors.shadow, spotColor = CardwiseTheme.colors.shadow)
                     .background(colors.surface, shape)
                     .border(1.dp, colors.line, shape)
                     .padding(start = 13.dp, end = if (trailing != null) 7.dp else 13.dp),
