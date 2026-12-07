@@ -76,9 +76,24 @@ func isPublic(r *http.Request) bool {
 			return true
 		}
 
-		// Huma's Swagger UI may request additional assets.
+		// Allow Swagger UI assets.
 		if strings.HasPrefix(path, "/docs/") {
 			return true
+		}
+
+		// Allow public catalog card images.
+		const prefix = "/v1/catalog/cards/"
+
+		if strings.HasPrefix(path, prefix) {
+			parts := strings.Split(strings.TrimPrefix(path, prefix), "/")
+
+			if len(parts) == 3 &&
+				parts[1] == "image" &&
+				(parts[2] == "low" || parts[2] == "high") {
+				if _, err := uuid.Parse(parts[0]); err == nil {
+					return true
+				}
+			}
 		}
 	}
 

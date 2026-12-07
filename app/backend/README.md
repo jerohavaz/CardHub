@@ -204,3 +204,57 @@ docker compose --profile production up -d --force-recreate traefik
 Use `ACME_STAGING=true` only in an isolated project with separate volumes and no simultaneous port conflicts. Staging certificates are untrusted.
 
 Preserve and securely back up the database, JWT keys and certificate volumes. Never run `docker compose down -v` in production or commit secrets.
+
+## Catalog
+
+Compose pre-start runs `migrate`, `init`, then `bootstrap`. First bootstrap
+imports every set and full card in the configured TCGdex locales into the
+persistent PostgreSQL volume, including initial marketplace price snapshots.
+No SQL data seed is required. Subsequent bootstraps skip completed metadata
+imports and retry missing SeaweedFS images. First boot can take hours at the
+default request rate, particularly with multiple locales and two image sizes.
+Image failures are logged and do not prevent the metadata import from completing.
+
+The server periodically performs a full refresh (metadata, latest pricing,
+missing assets). Previous snapshots are preserved. A database advisory lock
+prevents overlapping imports. This is intentionally a simple full scan, not
+incremental synchronization. The timer waits the configured interval after
+each completed attempt. Restarting the server resets the timer.
+
+| Environment | Default | Description |
+|---|---|---|
+| CATALOG_LOCALES | de | Comma-separated API locales; add de, fr etc. as required |
+| CATALOG_SYNC_INTERVAL | 24h | Go duration between scheduled refreshes; 0s disables |
+| CATALOG_REQUESTS_PER_SECOND | 5 | Pace for upstream fetches (1–50); respect upstream limits |
+| SEAWEEDFS_IMAGE | chrislusf/seaweedfs:latest | Pin a tested release for deployment |
+| SEAWEEDFS_FILER_URL | http://seaweedfs:8888 | Internal filer HTTP endpoint |
+
+Manually refresh with `docker compose exec backend /cardwise catalog-sync`.
+The same lock protects scheduled and manual imports. Existing cards are never
+deleted when absent upstream. Each locale is imported separately; the default
+is the complete English catalog, not all translations. No other TCGdex games
+or unrelated endpoints are mirrored.
+
+Authenticated endpoints:
+
+* GET /v1/catalog/cards?q=pikachu&locale=en&limit=30&offset=0
+* GET /v1/catalog/cards/{uuid}
+* GET /v1/catalog/cards/{uuid}/prices?provider=cardmarket&limit=100&offset=0
+* GET /v1/catalog/cards/{uuid}/image/low
+* GET /v1/catalog/cards/{uuid}/image/high
+
+Responses include the internal UUID, locale, upstream metadata under data,
+latest provider pricing under pricing, and local image URLs when available.
+Historical prices remain in catalog_card_prices. The image URLs require the
+same bearer token as other catalog endpoints. SeaweedFS is reachable only
+through the internal storage network; no public filer port is exposed.
+Object keys are relative filer paths, not absolute public URLs or S3 URLs.
+Series and set logos/symbols are also imported; booster asset URLs remain in
+the source metadata. Only missing or changed-URL assets are downloaded.
+Catalog SQL lives in internal/database/queries/catalog/catalog.sql and is registered
+in sqlc.yaml. The store uses the shared db.Queries package and WithinTx helper.
+The checked-in catalog bindings are a temporary matching implementation; run
+make generate with the project sqlc version before deployment.
+
+This is a single-node storage configuration, not a replicated production
+SeaweedFS cluster. Back up both PostgreSQL and the SeaweedFS data volume.

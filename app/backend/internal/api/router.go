@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	mw "cardwise/backend/internal/api/middleware"
+	cataloghttp "cardwise/backend/internal/catalog/http"
+	catalogservice "cardwise/backend/internal/catalog/service"
 	examplehttp "cardwise/backend/internal/example/http"
 	exampleservice "cardwise/backend/internal/example/service"
 	identityhttp "cardwise/backend/internal/identity/http"
@@ -21,6 +23,7 @@ func Router(
 	identityService *identityservice.Service,
 	verifier *token.Verifier,
 	logger *zap.Logger,
+	catalogService *catalogservice.Service,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -48,6 +51,7 @@ func Router(
 
 	examplehttp.Register(h, exampleService, logger)
 	identityhttp.Register(h, identityService, logger)
+	cataloghttp.Register(h, r, catalogService, logger)
 
 	return r
 }
