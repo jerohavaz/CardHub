@@ -123,7 +123,7 @@ Upload only data and artwork you may redistribute. Release assets must be under 
 **Automatic import:** set the public release URL and optional checksum in `.env`:
 
 ```dotenv
-CATALOG_SNAPSHOT_URL=https://github.com/OWNER/REPO/releases/download/catalog-v1/catalog-seed.tar.gz
+CATALOG_SNAPSHOT_URL=https://github.com/jerohavaz/CardHub/releases/download/catalog-v1/catalog-seed.tar.gz
 CATALOG_SNAPSHOT_SHA256=
 ```
 
