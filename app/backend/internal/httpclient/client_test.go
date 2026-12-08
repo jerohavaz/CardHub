@@ -95,13 +95,25 @@ func TestPostMethodsAndStream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer res.Body.Close()
+	defer func() {
+		if err := res.Body.Close(); err != nil {
+			t.Errorf("close: %v", err)
+		}
+	}()
 	body, err := io.ReadAll(res.Body)
 	if err != nil || string(body) != "ok" {
 		t.Fatalf("body=%q err=%v", body, err)
 	}
-	if _, err := c.GetStream(ctx, server.URL+"/missing"); err == nil {
+	missing, err := c.GetStream(ctx, server.URL+"/missing")
+	if err == nil {
+		if closeErr := missing.Body.Close(); closeErr != nil {
+			t.Errorf("close unexpected response: %v", closeErr)
+		}
 		t.Fatal("expected status error")
+	}
+	var status *StatusError
+	if !errors.As(err, &status) || status.Code != http.StatusNotFound {
+		t.Fatalf("expected HTTP 404, got %v", err)
 	}
 }
 

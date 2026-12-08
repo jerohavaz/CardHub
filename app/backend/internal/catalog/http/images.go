@@ -53,7 +53,11 @@ func serveAsset(
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	defer body.Close()
+	defer func() {
+		if err := body.Close(); err != nil {
+			logger.Debug("catalog image stream close failed", zap.Error(err))
+		}
+	}()
 	w.Header().Set("Content-Type", "image/webp")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "public, max-age=3600")

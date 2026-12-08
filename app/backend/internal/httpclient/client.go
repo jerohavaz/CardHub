@@ -84,7 +84,7 @@ func (c *Client) do(
 	if res.StatusCode >= 200 && res.StatusCode < 300 {
 		return res, nil
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
 	return nil, &StatusError{Code: res.StatusCode, RetryAfter: res.Header.Get("Retry-After")}
 }
@@ -102,7 +102,7 @@ func (c *Client) read(
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(res.Body, maxBytes+1))
 	if err != nil {
 		return nil, err

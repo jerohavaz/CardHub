@@ -34,7 +34,11 @@ func TestPutAndGet(t *testing.T) {
 				http.Error(w, "bad part", 400)
 				return
 			}
-			defer part.Close()
+			defer func() {
+				if err := part.Close(); err != nil {
+					t.Errorf("close: %v", err)
+				}
+			}()
 			data, err := io.ReadAll(part)
 			if err != nil || string(data) != "test image" ||
 				part.FileName() != "example.webp" || part.Header.Get("Content-Type") != "image/webp" {
@@ -58,7 +62,11 @@ func TestPutAndGet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer body.Close()
+	defer func() {
+		if err := body.Close(); err != nil {
+			t.Errorf("close: %v", err)
+		}
+	}()
 	data, err := io.ReadAll(body)
 	if err != nil || string(data) != "test image" {
 		t.Fatalf("data=%s err=%v", data, err)

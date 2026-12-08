@@ -105,7 +105,11 @@ func TestImageMapsStorageErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer body.Close()
+	defer func() {
+		if err := body.Close(); err != nil {
+			t.Errorf("close: %v", err)
+		}
+	}()
 	if _, err := svc.Image(ctx, id, "high"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected not found: %v", err)
 	}
