@@ -7,14 +7,25 @@ package db
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
 
 const catalogBootstrapComplete = `-- name: CatalogBootstrapComplete :one
-SELECT EXISTS (SELECT 1 FROM catalog_bootstrap_state WHERE locale = $1::text AND completed_at IS NOT NULL)::boolean AS complete
+
+SELECT EXISTS (
+    SELECT 1
+    FROM catalog_bootstrap_state
+    WHERE locale = $1::text
+      AND completed_at IS NOT NULL
+)::boolean AS complete
 `
 
+// ============================================================
+// Synchronization State
+// ============================================================
+// Checks whether the locale has completed its initial metadata import.
 func (q *Queries) CatalogBootstrapComplete(ctx context.Context, locale string) (bool, error) {
 	row := q.db.QueryRow(ctx, catalogBootstrapComplete, locale)
 	var complete bool
@@ -22,42 +33,69 @@ func (q *Queries) CatalogBootstrapComplete(ctx context.Context, locale string) (
 	return complete, err
 }
 
-const completeCatalogBootstrap = `-- name: CompleteCatalogBootstrap :exec
-UPDATE catalog_bootstrap_state SET completed_at = now() WHERE locale = $1::text
+const catalogSyncCompleteSince = `-- name: CatalogSyncCompleteSince :one
+SELECT EXISTS (
+    SELECT 1
+    FROM catalog_bootstrap_state
+    WHERE locale = $1::text
+      AND last_sync_completed_at >= $2::timestamptz
+)::boolean AS complete
 `
 
-func (q *Queries) CompleteCatalogBootstrap(ctx context.Context, locale string) error {
-	_, err := q.db.Exec(ctx, completeCatalogBootstrap, locale)
-	return err
+type CatalogSyncCompleteSinceParams struct {
+	Locale      string
+	ScheduledAt time.Time
+}
+
+// Checks whether a successful synchronization satisfies the scheduled slot.
+func (q *Queries) CatalogSyncCompleteSince(ctx context.Context, arg CatalogSyncCompleteSinceParams) (bool, error) {
+	row := q.db.QueryRow(ctx, catalogSyncCompleteSince, arg.Locale, arg.ScheduledAt)
+	var complete bool
+	err := row.Scan(&complete)
+	return complete, err
 }
 
 const completeCatalogCardImages = `-- name: CompleteCatalogCardImages :exec
-UPDATE catalog_cards SET image_synced_at = now()
-WHERE locale = $1::text AND image_synced_at IS NULL
-  AND image_low_object_key IS NOT NULL AND image_high_object_key IS NOT NULL
+UPDATE catalog_cards
+SET image_synced_at = NOW()
+WHERE locale = $1::text
+  AND image_synced_at IS NULL
+  AND image_low_object_key IS NOT NULL
+  AND image_high_object_key IS NOT NULL
 `
 
+// Marks image synchronization complete only when both qualities exist.
 func (q *Queries) CompleteCatalogCardImages(ctx context.Context, locale string) error {
 	_, err := q.db.Exec(ctx, completeCatalogCardImages, locale)
 	return err
 }
 
-const getCatalogCard = `-- name: GetCatalogCard :one
-SELECT jsonb_build_object(
-    'id', c.id,
-    'locale', c.locale,
-    'data', c.source_payload,
-    'imageLow', c.image_low_object_key,
-    'imageHigh', c.image_high_object_key,
-    'pricing', COALESCE((
-        SELECT jsonb_object_agg(p.provider, p.source_payload)
-        FROM catalog_card_latest_prices p WHERE p.card_id = c.id
-    ), '{}'::jsonb)
-)::jsonb AS card
-FROM catalog_cards c
-WHERE c.id = $1::uuid AND c.is_active
+const completeCatalogSync = `-- name: CompleteCatalogSync :exec
+UPDATE catalog_bootstrap_state
+SET
+    completed_at = COALESCE(completed_at, NOW()),
+    last_sync_completed_at = NOW()
+WHERE locale = $1::text
 `
 
+// Records successful metadata synchronization and preserves
+// the original bootstrap completion timestamp.
+func (q *Queries) CompleteCatalogSync(ctx context.Context, locale string) error {
+	_, err := q.db.Exec(ctx, completeCatalogSync, locale)
+	return err
+}
+
+const getCatalogCard = `-- name: GetCatalogCard :one
+
+SELECT card::jsonb
+FROM catalog_card_details
+WHERE id = $1::uuid
+`
+
+// ============================================================
+// Card Retrieval and Search
+// ============================================================
+// Retrieves an active card with its set, series and latest stored price.
 func (q *Queries) GetCatalogCard(ctx context.Context, id uuid.UUID) ([]byte, error) {
 	row := q.db.QueryRow(ctx, getCatalogCard, id)
 	var card []byte
@@ -67,14 +105,26 @@ func (q *Queries) GetCatalogCard(ctx context.Context, id uuid.UUID) ([]byte, err
 
 const getCatalogCardPriceHistory = `-- name: GetCatalogCardPriceHistory :many
 SELECT jsonb_build_object(
-    'provider', provider, 'currency', currency,
-    'sourceUpdatedAt', source_updated_at, 'fetchedAt', fetched_at,
-    'pricing', source_payload
+    'provider', 'cardmarket',
+    'currency', 'EUR',
+    'sourceUpdatedAt', source_updated_at,
+    'fetchedAt', fetched_at,
+    'pricing', jsonb_build_object(
+        'trend', trend,
+        'avg30', avg30,
+        'isHolo', is_holo,
+        'updated', source_updated_at
+    )
 )::jsonb AS snapshot
 FROM catalog_card_prices
-WHERE card_id = $1::uuid AND provider = $2::text
-ORDER BY COALESCE(source_updated_at, fetched_at) DESC, fetched_at DESC, id DESC
-LIMIT $4::integer OFFSET $3::integer
+WHERE card_id = $1::uuid
+  AND $2::text = 'cardmarket'
+ORDER BY
+    COALESCE(source_updated_at, fetched_at) DESC,
+    fetched_at DESC,
+    id DESC
+LIMIT $4::integer
+OFFSET $3::integer
 `
 
 type GetCatalogCardPriceHistoryParams struct {
@@ -84,6 +134,8 @@ type GetCatalogCardPriceHistoryParams struct {
 	PageLimit  int32
 }
 
+// Returns stored EUR Cardmarket snapshots from newest to oldest.
+// Uses the fetch timestamp when the upstream update time is missing.
 func (q *Queries) GetCatalogCardPriceHistory(ctx context.Context, arg GetCatalogCardPriceHistoryParams) ([][]byte, error) {
 	rows, err := q.db.Query(ctx, getCatalogCardPriceHistory,
 		arg.CardID,
@@ -109,11 +161,125 @@ func (q *Queries) GetCatalogCardPriceHistory(ctx context.Context, arg GetCatalog
 	return items, nil
 }
 
+const getCatalogFilters = `-- name: GetCatalogFilters :one
+SELECT jsonb_build_object(
+    'types', COALESCE(
+        (
+            SELECT jsonb_agg(t ORDER BY t)
+            FROM (
+                SELECT DISTINCT unnest(types) AS t
+                FROM catalog_cards
+                WHERE locale = $1::text
+                  AND is_active
+            ) options
+        ),
+        '[]'::jsonb
+    ),
+    'rarities', COALESCE(
+        (
+            SELECT jsonb_agg(rarity ORDER BY rarity)
+            FROM (
+                SELECT DISTINCT rarity
+                FROM catalog_cards
+                WHERE locale = $1::text
+                  AND is_active
+                  AND rarity IS NOT NULL
+            ) options
+        ),
+        '[]'::jsonb
+    ),
+    'sets', COALESCE(
+        (
+            SELECT jsonb_agg(data ORDER BY release_date DESC NULLS LAST, name, id)
+            FROM catalog_set_details
+            WHERE locale = $1::text
+        ),
+        '[]'::jsonb
+    )
+)::jsonb AS filters
+`
+
+// Derives localized filter options from the stored catalog.
+// Returns empty arrays when no options exist and orders sets newest first.
+func (q *Queries) GetCatalogFilters(ctx context.Context, locale string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getCatalogFilters, locale)
+	var filters []byte
+	err := row.Scan(&filters)
+	return filters, err
+}
+
+const getCatalogSetLogo = `-- name: GetCatalogSetLogo :one
+
+SELECT COALESCE(logo_object_key, '')::text AS object_key
+FROM catalog_sets
+WHERE id = $1::uuid
+`
+
+// ============================================================
+// Asset Retrieval and Synchronization
+// ============================================================
+// Retrieves the stored logo object key for a set.
+// An empty string indicates that no logo is available.
+func (q *Queries) GetCatalogSetLogo(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getCatalogSetLogo, id)
+	var object_key string
+	err := row.Scan(&object_key)
+	return object_key, err
+}
+
 const insertCatalogPriceSnapshots = `-- name: InsertCatalogPriceSnapshots :exec
-INSERT INTO catalog_card_prices(card_id,provider,currency,source_updated_at,source_payload)
- SELECT $1::uuid,key,value->>'unit',CASE WHEN jsonb_typeof(value->'updated')='string' THEN NULLIF(value->>'updated','')::timestamptz END,value
- FROM jsonb_each(CASE WHEN jsonb_typeof($2::jsonb->'pricing')='object' THEN $2::jsonb->'pricing' ELSE '{}'::jsonb END)
- WHERE jsonb_typeof(value)='object' ON CONFLICT DO NOTHING
+
+INSERT INTO catalog_card_prices (
+    card_id,
+    trend,
+    avg30,
+    is_holo,
+    source_updated_at
+)
+SELECT
+    $1::uuid,
+    CASE WHEN use_holo THEN holo_trend ELSE normal_trend END,
+    CASE WHEN use_holo THEN holo_avg30 ELSE normal_avg30 END,
+    use_holo,
+    source_updated_at
+FROM (
+    SELECT
+        normal_trend, normal_avg30, holo_trend, holo_avg30, source_updated_at,
+        normal_trend IS NULL AND (
+            holo_trend IS NOT NULL
+            OR (normal_avg30 IS NULL AND holo_avg30 IS NOT NULL)
+        ) AS use_holo
+    FROM (
+        SELECT
+            CASE
+                WHEN jsonb_typeof(p->'trend') = 'number'
+                THEN (p->>'trend')::numeric
+            END AS normal_trend,
+            CASE
+                WHEN jsonb_typeof(p->'avg30') = 'number'
+                THEN (p->>'avg30')::numeric
+            END AS normal_avg30,
+            CASE
+                WHEN jsonb_typeof(p->'trend-holo') = 'number'
+                THEN (p->>'trend-holo')::numeric
+            END AS holo_trend,
+            CASE
+                WHEN jsonb_typeof(p->'avg30-holo') = 'number'
+                THEN (p->>'avg30-holo')::numeric
+            END AS holo_avg30,
+            NULLIF(p->>'updated', '')::timestamptz AS source_updated_at
+        FROM (
+            SELECT $2::jsonb#>'{pricing,cardmarket}' AS p
+        ) x
+        WHERE jsonb_typeof(p) = 'object'
+          AND (p->>'unit' IS NULL OR p->>'unit' = 'EUR')
+    ) metrics
+) selected
+WHERE normal_trend IS NOT NULL
+   OR normal_avg30 IS NOT NULL
+   OR holo_trend IS NOT NULL
+   OR holo_avg30 IS NOT NULL
+ON CONFLICT DO NOTHING
 `
 
 type InsertCatalogPriceSnapshotsParams struct {
@@ -121,33 +287,60 @@ type InsertCatalogPriceSnapshotsParams struct {
 	Payload []byte
 }
 
+// ============================================================
+// Price History
+// ============================================================
+// Appends a Cardmarket EUR price snapshot when usable metrics exist.
+// Prefers normal trend, then holo trend; when neither exists, prefers
+// normal avg30 over holo avg30. Both metrics use the same variant.
+//
+// Conflicts are ignored so repeated imports do not duplicate snapshots.
 func (q *Queries) InsertCatalogPriceSnapshots(ctx context.Context, arg InsertCatalogPriceSnapshotsParams) error {
 	_, err := q.db.Exec(ctx, insertCatalogPriceSnapshots, arg.CardID, arg.Payload)
 	return err
 }
 
 const listPendingCatalogAssets = `-- name: ListPendingCatalogAssets :many
-SELECT jsonb_build_object('id', id, 'source', source_logo_url, 'kind', 'series/logo', 'suffix', '.webp')::jsonb AS asset
-FROM catalog_series
-WHERE locale = $1::text AND source_logo_url IS NOT NULL AND logo_object_key IS NULL
-UNION ALL
-SELECT jsonb_build_object('id', id, 'source', source_logo_url, 'kind', 'sets/logo', 'suffix', '.webp')::jsonb AS asset
+SELECT jsonb_build_object(
+    'id', id,
+    'source', source_logo_url,
+    'kind', 'sets/logo',
+    'suffix', '.webp'
+)::jsonb AS asset
 FROM catalog_sets
-WHERE locale = $1::text AND source_logo_url IS NOT NULL AND logo_object_key IS NULL
+WHERE locale = $1::text
+  AND source_logo_url IS NOT NULL
+  AND logo_object_key IS NULL
+
 UNION ALL
-SELECT jsonb_build_object('id', id, 'source', source_symbol_url, 'kind', 'sets/symbol', 'suffix', '.webp')::jsonb AS asset
-FROM catalog_sets
-WHERE locale = $1::text AND source_symbol_url IS NOT NULL AND symbol_object_key IS NULL
-UNION ALL
-SELECT jsonb_build_object('id', id, 'source', source_image_url, 'kind', 'cards/low', 'suffix', '/low.webp')::jsonb AS asset
+
+SELECT jsonb_build_object(
+    'id', id,
+    'source', source_image_url,
+    'kind', 'cards/low',
+    'suffix', '/low.webp'
+)::jsonb AS asset
 FROM catalog_cards
-WHERE locale = $1::text AND source_image_url IS NOT NULL AND image_low_object_key IS NULL
+WHERE locale = $1::text
+  AND source_image_url IS NOT NULL
+  AND image_low_object_key IS NULL
+
 UNION ALL
-SELECT jsonb_build_object('id', id, 'source', source_image_url, 'kind', 'cards/high', 'suffix', '/high.webp')::jsonb AS asset
+
+SELECT jsonb_build_object(
+    'id', id,
+    'source', source_image_url,
+    'kind', 'cards/high',
+    'suffix', '/high.webp'
+)::jsonb AS asset
 FROM catalog_cards
-WHERE locale = $1::text AND source_image_url IS NOT NULL AND image_high_object_key IS NULL
+WHERE locale = $1::text
+  AND source_image_url IS NOT NULL
+  AND image_high_object_key IS NULL
 `
 
+// Lists set logos and both card image qualities that still require download.
+// Previously stored assets and records without source URLs are excluded.
 func (q *Queries) ListPendingCatalogAssets(ctx context.Context, locale string) ([][]byte, error) {
 	rows, err := q.db.Query(ctx, listPendingCatalogAssets, locale)
 	if err != nil {
@@ -172,6 +365,7 @@ const releaseCatalogLock = `-- name: ReleaseCatalogLock :one
 SELECT pg_advisory_unlock(68390421)::boolean AS unlocked
 `
 
+// Releases the synchronization lock on the same database connection.
 func (q *Queries) ReleaseCatalogLock(ctx context.Context) (bool, error) {
 	row := q.db.QueryRow(ctx, releaseCatalogLock)
 	var unlocked bool
@@ -180,36 +374,62 @@ func (q *Queries) ReleaseCatalogLock(ctx context.Context) (bool, error) {
 }
 
 const searchCatalogCards = `-- name: SearchCatalogCards :many
-SELECT jsonb_build_object(
-    'id', c.id,
-    'locale', c.locale,
-    'data', c.source_payload,
-    'imageLow', c.image_low_object_key,
-    'imageHigh', c.image_high_object_key,
-    'pricing', COALESCE((
-        SELECT jsonb_object_agg(p.provider, p.source_payload)
-        FROM catalog_card_latest_prices p WHERE p.card_id = c.id
-    ), '{}'::jsonb)
-)::jsonb AS card
-FROM catalog_cards c
-WHERE c.locale = $1::text AND c.is_active
-  AND ($2::text = '' OR strpos(lower(c.name), lower($2::text)) > 0
-       OR c.tcgdex_id = $2::text OR c.local_id = $2::text)
-ORDER BY lower(c.name), c.id
-LIMIT $4::integer OFFSET $3::integer
+SELECT card::jsonb
+FROM catalog_card_details
+WHERE locale = $1::text
+  AND (
+      $2::text = ''
+      OR strpos(lower(name), lower($2::text)) > 0
+      OR strpos(lower(set_name), lower($2::text)) > 0
+      OR tcgdex_id = $2::text
+      OR local_id = $2::text
+  )
+  AND (
+      $3::text = ''
+      OR set_tcgdex_id = $3::text
+  )
+  AND (
+      $4::text = ''
+      OR types @> ARRAY[$4::text]
+  )
+  AND (
+      $5::text = ''
+      OR rarity = $5::text
+  )
+ORDER BY
+    CASE WHEN $6::text = 'newest' THEN release_date END DESC NULLS LAST,
+    CASE WHEN $6::text = 'price_asc' THEN trend END ASC NULLS LAST,
+    CASE WHEN $6::text = 'price_desc' THEN trend END DESC NULLS LAST,
+    lower(name),
+    id
+LIMIT $8::integer
+OFFSET $7::integer
 `
 
 type SearchCatalogCardsParams struct {
 	Locale     string
 	Search     string
+	SetID      string
+	CardType   string
+	Rarity     string
+	Sort       string
 	PageOffset int32
 	PageLimit  int32
 }
 
+// Searches localized card and set names by substring, or matches card IDs
+// and collector numbers exactly. Empty filter values disable those filters.
+//
+// Supports release-date and price sorting, with missing values last.
+// The name and UUID provide a deterministic order for pagination.
 func (q *Queries) SearchCatalogCards(ctx context.Context, arg SearchCatalogCardsParams) ([][]byte, error) {
 	rows, err := q.db.Query(ctx, searchCatalogCards,
 		arg.Locale,
 		arg.Search,
+		arg.SetID,
+		arg.CardType,
+		arg.Rarity,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageLimit,
 	)
@@ -232,8 +452,10 @@ func (q *Queries) SearchCatalogCards(ctx context.Context, arg SearchCatalogCards
 }
 
 const setCatalogCardHigh = `-- name: SetCatalogCardHigh :exec
-UPDATE catalog_cards SET image_high_object_key = $1::text
-WHERE id = $2::uuid AND source_image_url = $3::text
+UPDATE catalog_cards
+SET image_high_object_key = $1::text
+WHERE id = $2::uuid
+  AND source_image_url = $3::text
 `
 
 type SetCatalogCardHighParams struct {
@@ -242,14 +464,17 @@ type SetCatalogCardHighParams struct {
 	SourceUrl string
 }
 
+// Records the high-resolution image if its source URL still matches.
 func (q *Queries) SetCatalogCardHigh(ctx context.Context, arg SetCatalogCardHighParams) error {
 	_, err := q.db.Exec(ctx, setCatalogCardHigh, arg.ObjectKey, arg.ID, arg.SourceUrl)
 	return err
 }
 
 const setCatalogCardLow = `-- name: SetCatalogCardLow :exec
-UPDATE catalog_cards SET image_low_object_key = $1::text
-WHERE id = $2::uuid AND source_image_url = $3::text
+UPDATE catalog_cards
+SET image_low_object_key = $1::text
+WHERE id = $2::uuid
+  AND source_image_url = $3::text
 `
 
 type SetCatalogCardLowParams struct {
@@ -258,30 +483,19 @@ type SetCatalogCardLowParams struct {
 	SourceUrl string
 }
 
+// Records the low-resolution image if its source URL still matches.
 func (q *Queries) SetCatalogCardLow(ctx context.Context, arg SetCatalogCardLowParams) error {
 	_, err := q.db.Exec(ctx, setCatalogCardLow, arg.ObjectKey, arg.ID, arg.SourceUrl)
 	return err
 }
 
-const setCatalogSeriesLogo = `-- name: SetCatalogSeriesLogo :exec
-UPDATE catalog_series SET logo_object_key = $1::text, logo_synced_at = now()
-WHERE id = $2::uuid AND source_logo_url = $3::text
-`
-
-type SetCatalogSeriesLogoParams struct {
-	ObjectKey string
-	ID        uuid.UUID
-	SourceUrl string
-}
-
-func (q *Queries) SetCatalogSeriesLogo(ctx context.Context, arg SetCatalogSeriesLogoParams) error {
-	_, err := q.db.Exec(ctx, setCatalogSeriesLogo, arg.ObjectKey, arg.ID, arg.SourceUrl)
-	return err
-}
-
 const setCatalogSetLogo = `-- name: SetCatalogSetLogo :exec
-UPDATE catalog_sets SET logo_object_key = $1::text, logo_synced_at = now()
-WHERE id = $2::uuid AND source_logo_url = $3::text
+UPDATE catalog_sets
+SET
+    logo_object_key = $1::text,
+    logo_synced_at = NOW()
+WHERE id = $2::uuid
+  AND source_logo_url = $3::text
 `
 
 type SetCatalogSetLogoParams struct {
@@ -290,40 +504,43 @@ type SetCatalogSetLogoParams struct {
 	SourceUrl string
 }
 
+// Records the downloaded logo only if its source URL still matches,
+// preventing an outdated download from overwriting a newer reference.
 func (q *Queries) SetCatalogSetLogo(ctx context.Context, arg SetCatalogSetLogoParams) error {
 	_, err := q.db.Exec(ctx, setCatalogSetLogo, arg.ObjectKey, arg.ID, arg.SourceUrl)
 	return err
 }
 
-const setCatalogSetSymbol = `-- name: SetCatalogSetSymbol :exec
-UPDATE catalog_sets SET symbol_object_key = $1::text, symbol_synced_at = now()
-WHERE id = $2::uuid AND source_symbol_url = $3::text
+const startCatalogSync = `-- name: StartCatalogSync :exec
+INSERT INTO catalog_bootstrap_state (
+    locale,
+    last_sync_started_at
+)
+VALUES (
+    $1::text,
+    NOW()
+)
+ON CONFLICT (locale) DO UPDATE
+SET last_sync_started_at = NOW()
 `
 
-type SetCatalogSetSymbolParams struct {
-	ObjectKey string
-	ID        uuid.UUID
-	SourceUrl string
-}
-
-func (q *Queries) SetCatalogSetSymbol(ctx context.Context, arg SetCatalogSetSymbolParams) error {
-	_, err := q.db.Exec(ctx, setCatalogSetSymbol, arg.ObjectKey, arg.ID, arg.SourceUrl)
-	return err
-}
-
-const startCatalogBootstrap = `-- name: StartCatalogBootstrap :exec
-INSERT INTO catalog_bootstrap_state(locale) VALUES ($1::text) ON CONFLICT DO NOTHING
-`
-
-func (q *Queries) StartCatalogBootstrap(ctx context.Context, locale string) error {
-	_, err := q.db.Exec(ctx, startCatalogBootstrap, locale)
+// Records the start of a synchronization attempt without replacing
+// the timestamp of the last successfully completed synchronization.
+func (q *Queries) StartCatalogSync(ctx context.Context, locale string) error {
+	_, err := q.db.Exec(ctx, startCatalogSync, locale)
 	return err
 }
 
 const tryCatalogLock = `-- name: TryCatalogLock :one
+
 SELECT pg_try_advisory_lock(68390421)::boolean AS locked
 `
 
+// ============================================================
+// Synchronization Locking
+// ============================================================
+// Attempts to acquire the session-level catalog synchronization lock.
+// Prevents simultaneous scheduled, manual and bootstrap imports.
 func (q *Queries) TryCatalogLock(ctx context.Context) (bool, error) {
 	row := q.db.QueryRow(ctx, tryCatalogLock)
 	var locked bool
@@ -332,19 +549,131 @@ func (q *Queries) TryCatalogLock(ctx context.Context) (bool, error) {
 }
 
 const upsertCatalogCard = `-- name: UpsertCatalogCard :one
-INSERT INTO catalog_cards(locale,tcgdex_id,set_tcgdex_id,local_id,name,source_image_url,category,illustrator,rarity,dex_ids,hp,types,evolve_from,description,level,stage,suffix,item,abilities,attacks,weaknesses,resistances,retreat,effect,trainer_type,energy_type,regulation_mark,legal_standard,legal_expanded,variants,variants_detailed,boosters,source_updated_at,source_payload)
- SELECT $1::text,j->>'id',j#>>'{set,id}',j->>'localId',j->>'name',j->>'image',j->>'category',j->>'illustrator',j->>'rarity',
- CASE WHEN jsonb_typeof(j->'dexId')='array' THEN ARRAY(SELECT jsonb_array_elements_text(j->'dexId')::int) END,
- (j->>'hp')::int,CASE WHEN jsonb_typeof(j->'types')='array' THEN ARRAY(SELECT jsonb_array_elements_text(j->'types')) END,
- j->>'evolveFrom',j->>'description',j->>'level',j->>'stage',j->>'suffix',NULLIF(j->'item','null'),NULLIF(j->'abilities','null'),NULLIF(j->'attacks','null'),NULLIF(j->'weaknesses','null'),NULLIF(j->'resistances','null'),(j->>'retreat')::int,j->>'effect',j->>'trainerType',j->>'energyType',j->>'regulationMark',(j#>>'{legal,standard}')::bool,(j#>>'{legal,expanded}')::bool,COALESCE(NULLIF(j->'variants','null'),'{}'),NULLIF(j->'variants_detailed','null'),NULLIF(j->'boosters','null'),NULLIF(j->>'updated','')::timestamptz,j-'pricing'
- FROM (SELECT $2::jsonb j) x
- WHERE TRUE
- ON CONFLICT(locale,tcgdex_id) DO UPDATE SET set_tcgdex_id=excluded.set_tcgdex_id,local_id=excluded.local_id,name=excluded.name,
- image_low_object_key=CASE WHEN catalog_cards.source_image_url IS DISTINCT FROM excluded.source_image_url THEN NULL ELSE catalog_cards.image_low_object_key END,
- image_high_object_key=CASE WHEN catalog_cards.source_image_url IS DISTINCT FROM excluded.source_image_url THEN NULL ELSE catalog_cards.image_high_object_key END,
- image_synced_at=CASE WHEN catalog_cards.source_image_url IS DISTINCT FROM excluded.source_image_url THEN NULL ELSE catalog_cards.image_synced_at END,
- source_image_url=excluded.source_image_url,category=excluded.category,illustrator=excluded.illustrator,rarity=excluded.rarity,dex_ids=excluded.dex_ids,hp=excluded.hp,types=excluded.types,evolve_from=excluded.evolve_from,description=excluded.description,level=excluded.level,stage=excluded.stage,suffix=excluded.suffix,item=excluded.item,abilities=excluded.abilities,attacks=excluded.attacks,weaknesses=excluded.weaknesses,resistances=excluded.resistances,retreat=excluded.retreat,effect=excluded.effect,trainer_type=excluded.trainer_type,energy_type=excluded.energy_type,regulation_mark=excluded.regulation_mark,legal_standard=excluded.legal_standard,legal_expanded=excluded.legal_expanded,variants=excluded.variants,variants_detailed=excluded.variants_detailed,boosters=excluded.boosters,source_updated_at=excluded.source_updated_at,source_payload=excluded.source_payload,is_active=true,fetched_at=now(),updated_at=now()
- RETURNING id
+INSERT INTO catalog_cards (
+    locale,
+    tcgdex_id,
+    set_tcgdex_id,
+    local_id,
+    name,
+    source_image_url,
+    category,
+    rarity,
+    hp,
+    types,
+    description,
+    abilities,
+    attacks,
+    effect,
+    variants,
+    source_updated_at
+)
+SELECT
+    $1::text,
+    j->>'id',
+    j#>>'{set,id}',
+    j->>'localId',
+    j->>'name',
+    NULLIF(j->>'image', ''),
+    j->>'category',
+    j->>'rarity',
+    (j->>'hp')::int,
+    CASE
+        WHEN jsonb_typeof(j->'types') = 'array'
+        THEN ARRAY(
+            SELECT jsonb_array_elements_text(j->'types')
+        )
+    END,
+    j->>'description',
+    CASE
+        WHEN jsonb_typeof(j->'abilities') = 'array'
+        THEN COALESCE(
+            (
+                SELECT jsonb_agg(
+                    jsonb_strip_nulls(
+                        jsonb_build_object(
+                            'name', a.value->'name',
+                            'effect', a.value->'effect'
+                        )
+                    ) ORDER BY a.ord
+                )
+                FROM jsonb_array_elements(j->'abilities')
+                    WITH ORDINALITY AS a(value, ord)
+            ),
+            '[]'::jsonb
+        )
+    END,
+    CASE
+        WHEN jsonb_typeof(j->'attacks') = 'array'
+        THEN COALESCE(
+            (
+                SELECT jsonb_agg(
+                    jsonb_strip_nulls(
+                        jsonb_build_object(
+                            'name', a.value->'name',
+                            'damage', a.value->'damage',
+                            'effect', a.value->'effect'
+                        )
+                    ) ORDER BY a.ord
+                )
+                FROM jsonb_array_elements(j->'attacks')
+                    WITH ORDINALITY AS a(value, ord)
+            ),
+            '[]'::jsonb
+        )
+    END,
+    j->>'effect',
+    jsonb_strip_nulls(
+        jsonb_build_object(
+            'normal', j#>'{variants,normal}',
+            'reverse', j#>'{variants,reverse}',
+            'holo', j#>'{variants,holo}',
+            'firstEdition', j#>'{variants,firstEdition}',
+            'wPromo', j#>'{variants,wPromo}'
+        )
+    ),
+    NULLIF(j->>'updated', '')::timestamptz
+FROM (
+    SELECT $2::jsonb AS j
+) x
+WHERE TRUE
+ON CONFLICT (locale, tcgdex_id) DO UPDATE
+SET
+    set_tcgdex_id = excluded.set_tcgdex_id,
+    local_id = excluded.local_id,
+    name = excluded.name,
+    image_low_object_key = CASE
+        WHEN excluded.source_image_url IS NOT NULL
+          AND catalog_cards.source_image_url IS DISTINCT FROM excluded.source_image_url
+        THEN NULL
+        ELSE catalog_cards.image_low_object_key
+    END,
+    image_high_object_key = CASE
+        WHEN excluded.source_image_url IS NOT NULL
+          AND catalog_cards.source_image_url IS DISTINCT FROM excluded.source_image_url
+        THEN NULL
+        ELSE catalog_cards.image_high_object_key
+    END,
+    image_synced_at = CASE
+        WHEN excluded.source_image_url IS NOT NULL
+          AND catalog_cards.source_image_url IS DISTINCT FROM excluded.source_image_url
+        THEN NULL
+        ELSE catalog_cards.image_synced_at
+    END,
+    source_image_url = COALESCE(excluded.source_image_url, catalog_cards.source_image_url),
+    category = excluded.category,
+    rarity = excluded.rarity,
+    hp = excluded.hp,
+    types = excluded.types,
+    description = excluded.description,
+    abilities = excluded.abilities,
+    attacks = excluded.attacks,
+    effect = excluded.effect,
+    variants = excluded.variants,
+    source_updated_at = excluded.source_updated_at,
+    is_active = TRUE,
+    fetched_at = NOW(),
+    updated_at = NOW()
+RETURNING id
 `
 
 type UpsertCatalogCardParams struct {
@@ -352,6 +681,12 @@ type UpsertCatalogCardParams struct {
 	Payload []byte
 }
 
+// Imports the selected card fields and returns the stable internal UUID.
+// Whitelists nested attack, ability and variant fields rather than storing
+// the complete upstream payload.
+//
+// A changed image URL invalidates the stored image references. A temporarily
+// missing URL must not erase an existing image.
 func (q *Queries) UpsertCatalogCard(ctx context.Context, arg UpsertCatalogCardParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, upsertCatalogCard, arg.Locale, arg.Payload)
 	var id uuid.UUID
@@ -360,13 +695,25 @@ func (q *Queries) UpsertCatalogCard(ctx context.Context, arg UpsertCatalogCardPa
 }
 
 const upsertCatalogSeries = `-- name: UpsertCatalogSeries :exec
-INSERT INTO catalog_series(locale,tcgdex_id,name,source_logo_url,source_payload)
- SELECT $1::text,j->>'id',j->>'name',j->>'logo',j FROM (SELECT $2::jsonb j) x
- WHERE TRUE
- ON CONFLICT(locale,tcgdex_id) DO UPDATE SET name=excluded.name,source_logo_url=excluded.source_logo_url,
- logo_object_key=CASE WHEN catalog_series.source_logo_url IS DISTINCT FROM excluded.source_logo_url THEN NULL ELSE catalog_series.logo_object_key END,
- logo_synced_at=CASE WHEN catalog_series.source_logo_url IS DISTINCT FROM excluded.source_logo_url THEN NULL ELSE catalog_series.logo_synced_at END,
- source_payload=excluded.source_payload,fetched_at=now(),updated_at=now()
+
+INSERT INTO catalog_series (
+    locale,
+    tcgdex_id,
+    name
+)
+SELECT
+    $1::text,
+    j->>'id',
+    j->>'name'
+FROM (
+    SELECT $2::jsonb AS j
+) x
+WHERE TRUE
+ON CONFLICT (locale, tcgdex_id) DO UPDATE
+SET
+    name = excluded.name,
+    fetched_at = NOW(),
+    updated_at = NOW()
 `
 
 type UpsertCatalogSeriesParams struct {
@@ -374,23 +721,53 @@ type UpsertCatalogSeriesParams struct {
 	Payload []byte
 }
 
+// ============================================================
+// Catalog Metadata Import
+// ============================================================
+// Imports localized series metadata while preserving its internal UUID.
 func (q *Queries) UpsertCatalogSeries(ctx context.Context, arg UpsertCatalogSeriesParams) error {
 	_, err := q.db.Exec(ctx, upsertCatalogSeries, arg.Locale, arg.Payload)
 	return err
 }
 
 const upsertCatalogSet = `-- name: UpsertCatalogSet :exec
-INSERT INTO catalog_sets(locale,tcgdex_id,series_tcgdex_id,name,source_logo_url,source_symbol_url,tcg_online,release_date,card_count_total,card_count_official,card_count_normal,card_count_reverse,card_count_holo,card_count_first_edition,legal_standard,legal_expanded,boosters,source_payload)
- SELECT $1::text,j->>'id',j#>>'{serie,id}',j->>'name',j->>'logo',j->>'symbol',j->>'tcgOnline',NULLIF(j->>'releaseDate','')::date,
- (j#>>'{cardCount,total}')::int,(j#>>'{cardCount,official}')::int,(j#>>'{cardCount,normal}')::int,(j#>>'{cardCount,reverse}')::int,(j#>>'{cardCount,holo}')::int,(j#>>'{cardCount,firstEd}')::int,
- (j#>>'{legal,standard}')::bool,(j#>>'{legal,expanded}')::bool,NULLIF(j->'boosters','null'::jsonb),j FROM (SELECT $2::jsonb j) x
- WHERE TRUE
- ON CONFLICT(locale,tcgdex_id) DO UPDATE SET series_tcgdex_id=excluded.series_tcgdex_id,name=excluded.name,
- logo_object_key=CASE WHEN catalog_sets.source_logo_url IS DISTINCT FROM excluded.source_logo_url THEN NULL ELSE catalog_sets.logo_object_key END,
- symbol_object_key=CASE WHEN catalog_sets.source_symbol_url IS DISTINCT FROM excluded.source_symbol_url THEN NULL ELSE catalog_sets.symbol_object_key END,
- logo_synced_at=CASE WHEN catalog_sets.source_logo_url IS DISTINCT FROM excluded.source_logo_url THEN NULL ELSE catalog_sets.logo_synced_at END,
- symbol_synced_at=CASE WHEN catalog_sets.source_symbol_url IS DISTINCT FROM excluded.source_symbol_url THEN NULL ELSE catalog_sets.symbol_synced_at END,
- source_logo_url=excluded.source_logo_url,source_symbol_url=excluded.source_symbol_url,tcg_online=excluded.tcg_online,release_date=excluded.release_date,card_count_total=excluded.card_count_total,card_count_official=excluded.card_count_official,card_count_normal=excluded.card_count_normal,card_count_reverse=excluded.card_count_reverse,card_count_holo=excluded.card_count_holo,card_count_first_edition=excluded.card_count_first_edition,legal_standard=excluded.legal_standard,legal_expanded=excluded.legal_expanded,boosters=excluded.boosters,source_payload=excluded.source_payload,fetched_at=now(),updated_at=now()
+INSERT INTO catalog_sets (
+    locale,
+    tcgdex_id,
+    series_tcgdex_id,
+    name,
+    source_logo_url,
+    release_date
+)
+SELECT
+    $1::text,
+    j->>'id',
+    j#>>'{serie,id}',
+    j->>'name',
+    NULLIF(j->>'logo', ''),
+    NULLIF(j->>'releaseDate', '')::date
+FROM (
+    SELECT $2::jsonb AS j
+) x
+WHERE TRUE
+ON CONFLICT (locale, tcgdex_id) DO UPDATE
+SET
+    series_tcgdex_id = excluded.series_tcgdex_id,
+    name = excluded.name,
+    logo_object_key = CASE
+        WHEN catalog_sets.source_logo_url IS DISTINCT FROM excluded.source_logo_url
+        THEN NULL
+        ELSE catalog_sets.logo_object_key
+    END,
+    logo_synced_at = CASE
+        WHEN catalog_sets.source_logo_url IS DISTINCT FROM excluded.source_logo_url
+        THEN NULL
+        ELSE catalog_sets.logo_synced_at
+    END,
+    source_logo_url = excluded.source_logo_url,
+    release_date = excluded.release_date,
+    fetched_at = NOW(),
+    updated_at = NOW()
 `
 
 type UpsertCatalogSetParams struct {
@@ -398,6 +775,8 @@ type UpsertCatalogSetParams struct {
 	Payload []byte
 }
 
+// Imports localized set metadata and its series relationship.
+// Invalidates the stored logo reference when the source URL changes.
 func (q *Queries) UpsertCatalogSet(ctx context.Context, arg UpsertCatalogSetParams) error {
 	_, err := q.db.Exec(ctx, upsertCatalogSet, arg.Locale, arg.Payload)
 	return err

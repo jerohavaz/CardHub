@@ -6,8 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-
+	"cardwise/backend/internal/catalog/service"
 	"cardwise/backend/internal/catalog/store"
 	db "cardwise/backend/internal/database/generated"
 )
@@ -16,39 +15,48 @@ func TestCatalogPersistence(t *testing.T) {
 	pool := integrationPool(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	s := store.New(pool)
-	if err := s.Series(
+	s := store.NewStore(pool)
+	if err := s.UpsertSeries(
 		ctx,
 		"de",
 		json.RawMessage(`{"id":"swsh","name":"Sword & Shield"}`),
 	); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Set(
+	if err := s.UpsertSet(
 		ctx,
 		"de",
 		json.RawMessage(
-			`{"id":"swsh3","name":"Darkness Ablaze","serie":{"id":"swsh"},"cardCount":{"total":201},"releaseDate":"2020-08-14","boosters":null}`,
+			`{"id":"swsh3","name":"Darkness Ablaze","logo":"https://assets.tcgdex.net/de/swsh/swsh3/logo","serie":{"id":"swsh"},"cardCount":{"total":201},"releaseDate":"2020-08-14","boosters":null}`,
 		),
 	); err != nil {
 		t.Fatal(err)
 	}
 	first := json.RawMessage(
-		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"variants":{"normal":true},"image":"https://assets.tcgdex.net/de/swsh/swsh3/136","pricing":{"cardmarket":{"updated":"2026-01-01T00:00:00Z","unit":"EUR","avg":1.25}}}`,
+		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"variants":{"normal":true,"extra":true},"types":["Colorless"],"illustrator":"drop","attacks":[{"name":"Hit","damage":"10+","cost":["Colorless"]}],"image":"https://assets.tcgdex.net/de/swsh/swsh3/136","pricing":{"cardmarket":{"updated":"2026-01-01T00:00:00Z","unit":"EUR","trend":1.25,"avg30":1.1,"avg":1.2}}}`,
 	)
 	second := json.RawMessage(
-		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"variants":{"normal":true},"image":"https://assets.tcgdex.net/de/swsh/swsh3/136","pricing":{"cardmarket":{"updated":"2026-01-02T00:00:00Z","unit":"EUR","avg":1.75}}}`,
+		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"variants":{"normal":true,"extra":true},"types":["Colorless"],"illustrator":"drop","attacks":[{"name":"Hit","damage":"10+","cost":["Colorless"]}],"image":"https://assets.tcgdex.net/de/swsh/swsh3/136","pricing":{"cardmarket":{"updated":"2026-01-02T00:00:00Z","unit":"EUR","trend":1.75,"avg30":1.4}}}`,
 	)
 	for _, p := range []json.RawMessage{first, first, second} {
-		if err := s.Card(ctx, "de", p); err != nil {
+		if err := s.UpsertCard(ctx, "de", p); err != nil {
 			t.Fatal(err)
 		}
 	}
-	cards, err := s.Search(ctx, "de", "FUR", 10, 0)
+	cards, err := s.SearchCards(
+		ctx,
+		service.SearchParams{
+			Locale:   "de",
+			Query:    "FUR",
+			CardType: "Colorless",
+			Sort:     "price_desc",
+			Limit:    10,
+		},
+	)
 	if err != nil || len(cards) != 1 {
 		t.Fatalf("cards=%v err=%v", cards, err)
 	}
-	id := uuid.MustParse(cards[0].ID)
+	id := cards[0].ID
 	q := db.New(pool)
 	prices, err := q.GetCatalogCardPriceHistory(ctx, db.GetCatalogCardPriceHistoryParams{
 		CardID: id, Provider: "cardmarket", PageLimit: 10,
@@ -56,12 +64,77 @@ func TestCatalogPersistence(t *testing.T) {
 	if err != nil || len(prices) != 2 {
 		t.Fatalf("prices=%v err=%v", prices, err)
 	}
-	got, err := s.Get(ctx, id.String())
-	if err != nil || got.Data["name"] != "Furret" {
+	got, err := s.GetCard(ctx, id)
+	if err != nil || got.Data.Name != "Furret" {
 		t.Fatalf("card=%v err=%v", got, err)
 	}
+	// Inspect the persisted projection directly: typed decoding alone would
+	// silently ignore unexpected database fields.
+	raw, err := q.GetCatalogCard(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var projection struct {
+		Data map[string]json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &projection); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := projection.Data["illustrator"]; exists {
+		t.Fatal("unused illustrator persisted")
+	}
+	var variants map[string]json.RawMessage
+	if err := json.Unmarshal(projection.Data["variants"], &variants); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := variants["extra"]; exists {
+		t.Fatal("unused variant persisted")
+	}
+	var attacks []map[string]json.RawMessage
+	if err := json.Unmarshal(projection.Data["attacks"], &attacks); err != nil {
+		t.Fatal(err)
+	}
+	if len(attacks) != 1 {
+		t.Fatalf("unexpected attacks: %v", attacks)
+	}
+	if _, exists := attacks[0]["cost"]; exists || string(attacks[0]["damage"]) != `"10+"` {
+		t.Fatalf("unexpected attack: %v", attacks[0])
+	}
+	price := got.Prices.Cardmarket
+	if price == nil || price.Trend == nil || *price.Trend != 1.75 || price.Avg30 == nil ||
+		*price.Avg30 != 1.4 ||
+		price.IsHolo {
+		t.Fatalf("unexpected latest pricing: %v", price)
+	}
+	filters, err := s.GetFilters(ctx, "de")
+	if err != nil || len(filters.Types) != 1 || filters.Types[0] != "Colorless" ||
+		len(filters.Sets) != 1 {
+		t.Fatalf("filters=%v err=%v", filters, err)
+	}
+	holo := json.RawMessage(
+		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"types":["Colorless"],"pricing":{"cardmarket":{"trend":null,"avg30":99,"trend-holo":3,"avg30-holo":2.5,"updated":"2026-01-03T00:00:00Z"},"tcgplayer":{"trend":100}}}`,
+	)
+	if err := s.UpsertCard(ctx, "de", holo); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.GetCard(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	price = got.Prices.Cardmarket
+	if price == nil || price.Trend == nil || *price.Trend != 3 || price.Avg30 == nil ||
+		*price.Avg30 != 2.5 ||
+		!price.IsHolo {
+		t.Fatalf("unexpected holo pricing: %v", got.Prices)
+	}
+	prices, err = q.GetCatalogCardPriceHistory(ctx, db.GetCatalogCardPriceHistoryParams{
+		CardID: id, Provider: "cardmarket", PageLimit: 10,
+	})
+	if err != nil || len(prices) != 3 {
+		t.Fatalf("prices=%v err=%v", prices, err)
+	}
 	assets, err := s.PendingAssets(ctx, "de")
-	if err != nil || len(assets) != 2 {
+	if err != nil || len(assets) != 3 {
 		t.Fatalf("assets=%v err=%v", assets, err)
 	}
 	for _, asset := range assets {
@@ -76,34 +149,76 @@ func TestCatalogPersistence(t *testing.T) {
 	if err != nil || len(assets) != 0 {
 		t.Fatalf("assets=%v err=%v", assets, err)
 	}
-	if err := s.StartBootstrap(ctx, "de"); err != nil {
+	if err := s.StartSync(ctx, "de"); err != nil {
 		t.Fatal(err)
 	}
 	if done, err := s.BootstrapComplete(ctx, "de"); err != nil || done {
 		t.Fatalf("done=%v err=%v", done, err)
 	}
-	if err := s.CompleteBootstrap(ctx, "de"); err != nil {
+	if err := s.CompleteSync(ctx, "de"); err != nil {
 		t.Fatal(err)
 	}
 	if done, err := s.BootstrapComplete(ctx, "de"); err != nil || !done {
 		t.Fatalf("done=%v err=%v", done, err)
 	}
+	if done, err := s.SyncCompleteSince(
+		ctx,
+		"de",
+		time.Now().Add(-time.Hour),
+	); err != nil ||
+		!done {
+		t.Fatalf("recent successful sync: done=%v err=%v", done, err)
+	}
+	if done, err := s.SyncCompleteSince(ctx, "de", time.Now().Add(time.Hour)); err != nil || done {
+		t.Fatalf("future slot unexpectedly completed: done=%v err=%v", done, err)
+	}
+	var started, completed, initial time.Time
+	if err := pool.QueryRow(ctx, `
+		SELECT last_sync_started_at, last_sync_completed_at, completed_at
+		FROM catalog_bootstrap_state WHERE locale = 'de'
+	`).Scan(&started, &completed, &initial); err != nil || completed.Before(started) {
+		t.Fatalf("invalid sync timestamps: started=%v completed=%v err=%v", started, completed, err)
+	}
+	// Starting a refresh must not make an unfinished attempt look successful.
+	if err := s.StartSync(ctx, "de"); err != nil {
+		t.Fatal(err)
+	}
+	var previous time.Time
+	if err := pool.QueryRow(ctx, `
+		SELECT last_sync_completed_at FROM catalog_bootstrap_state WHERE locale = 'de'
+	`).Scan(&previous); err != nil || !previous.Equal(completed) {
+		t.Fatalf("start changed the last successful sync: %v, %v", previous, err)
+	}
+	if err := s.CompleteSync(ctx, "de"); err != nil {
+		t.Fatal(err)
+	}
+	var initialAfter, latest time.Time
+	if err := pool.QueryRow(ctx, `
+		SELECT completed_at, last_sync_completed_at
+		FROM catalog_bootstrap_state WHERE locale = 'de'
+	`).Scan(&initialAfter, &latest); err != nil || !initialAfter.Equal(initial) || latest.Before(completed) {
+		t.Fatalf("unexpected timestamps: initial=%v latest=%v err=%v", initialAfter, latest, err)
+	}
 }
 
 func TestCatalogHTTP(t *testing.T) {
 	f := setup(t)
-	s := store.New(f.pool)
-	if err := s.Series(f.ctx, "de", json.RawMessage(`{"id":"base","name":"Base"}`)); err != nil {
+	s := store.NewStore(f.pool)
+	if err := s.UpsertSeries(
+		f.ctx,
+		"de",
+		json.RawMessage(`{"id":"base","name":"Base"}`),
+	); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Set(
+	if err := s.UpsertSet(
 		f.ctx,
 		"de",
 		json.RawMessage(`{"id":"base1","name":"Base Set","serie":{"id":"base"}}`),
 	); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Card(
+	if err := s.UpsertCard(
 		f.ctx,
 		"de",
 		json.RawMessage(
@@ -114,15 +229,19 @@ func TestCatalogHTTP(t *testing.T) {
 	}
 	f.http("GET", "/v1/catalog/cards?q=pikachu", nil, "", 401)
 	_, auth := f.signIn(testEmail)
-	cards := decode[[]store.Card](
+	cards := decode[[]service.Card](
 		t,
 		f.http("GET", "/v1/catalog/cards?q=pikachu", nil, auth.AccessToken, 200),
 	)
-	if len(cards) != 1 || cards[0].Data["name"] != "Pikachu" {
+	if len(cards) != 1 || cards[0].Data.Name != "Pikachu" {
 		t.Fatalf("unexpected search results: %v", cards)
 	}
-	path := "/v1/catalog/cards/" + cards[0].ID
+	path := "/v1/catalog/cards/" + cards[0].ID.String()
 	f.http("GET", path, nil, auth.AccessToken, 200)
 	f.http("GET", path+"/prices", nil, auth.AccessToken, 200)
-	f.http("GET", path+"/image/low", nil, auth.AccessToken, 404)
+	f.http("GET", "/v1/catalog/filters?locale=de", nil, "", 401)
+	f.http("GET", "/v1/catalog/filters?locale=de", nil, auth.AccessToken, 200)
+	set := cards[0].Data.Set
+	f.http("GET", "/v1/catalog/sets/"+set.UUID+"/logo", nil, "", 404)
+	f.http("GET", path+"/image/low", nil, "", 404)
 }

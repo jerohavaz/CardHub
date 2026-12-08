@@ -2,85 +2,100 @@ package tcgdex
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"cardwise/backend/internal/catalog/service"
 	"cardwise/backend/internal/httpclient"
 )
 
-type Brief struct {
-	ID string `json:"id"`
-}
-
-type Set struct {
-	ID    string  `json:"id"`
-	Serie Brief   `json:"serie"`
-	Cards []Brief `json:"cards"`
-}
+const BaseURL = "https://api.tcgdex.net/v2"
 
 type Client struct {
-	http *httpclient.Client
-	base string
-	pace <-chan time.Time
+	http     *httpclient.Client
+	base     string
+	interval time.Duration
 }
 
-func New(client *httpclient.Client, base string, pace <-chan time.Time) *Client {
-	return &Client{http: client, base: strings.TrimRight(base, "/"), pace: pace}
+// interval is the minimum delay before each upstream request (including retries).
+// Catalog synchronization is sequential and protected by a database lock.
+func New(client *httpclient.Client, base string, interval time.Duration) *Client {
+	return &Client{http: client, base: strings.TrimRight(base, "/"), interval: interval}
 }
 
-func (c *Client) Get(
-	ctx context.Context,
-	locale, resource, id string,
-	out any,
-) (json.RawMessage, error) {
-	endpoint := c.base + "/" + url.PathEscape(locale) + "/" + resource
-	if id != "" {
-		endpoint += "/" + url.PathEscape(id)
+func wait(ctx context.Context, delay time.Duration) error {
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	var last error
-	for attempt := 0; attempt < 4; attempt++ {
-		if c.pace != nil {
-			select {
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			case <-c.pace:
+	if delay <= 0 {
+		return nil
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func retryable(err error) bool {
+	var status *httpclient.StatusError
+	return !errors.As(err, &status) || status.Code == http.StatusTooManyRequests ||
+		status.Code >= 500
+}
+
+func retryDelay(err error, attempt int) time.Duration {
+	delay := time.Duration(1<<attempt) * time.Second
+	var status *httpclient.StatusError
+	if errors.As(err, &status) {
+		if seconds, e := strconv.Atoi(status.RetryAfter); e == nil && seconds > 0 {
+			if seconds > 300 {
+				seconds = 300
+			}
+			delay = time.Duration(seconds) * time.Second
+		} else if date, e := http.ParseTime(status.RetryAfter); e == nil {
+			remaining := time.Until(date)
+			if remaining > 5*time.Minute {
+				remaining = 5 * time.Minute
+			}
+			if remaining > 0 {
+				delay = remaining
 			}
 		}
-		body, err := c.http.Read(ctx, http.MethodGet, endpoint, "", nil, 32<<20)
+	}
+	return delay
+}
+
+func (c *Client) fetch(ctx context.Context, endpoint string, maxBytes int64) ([]byte, error) {
+	var last error
+	for attempt := 0; attempt < 4; attempt++ {
+		if err := wait(ctx, c.interval); err != nil {
+			return nil, err
+		}
+		body, err := c.http.Get(ctx, endpoint, maxBytes)
 		if err == nil {
-			if err := json.Unmarshal(body, out); err != nil {
-				return nil, fmt.Errorf("decode %s: %w", endpoint, err)
-			}
 			return body, nil
 		}
 		last = err
-		var status *httpclient.StatusError
-		wait := time.Duration(1<<attempt) * time.Second
-		if errors.As(err, &status) {
-			if status.Code != 429 && status.Code < 500 {
-				break
-			}
-			if seconds, err := strconv.Atoi(status.RetryAfter); err == nil && seconds > 0 {
-				if seconds > 300 {
-					seconds = 300
-				}
-				wait = time.Duration(seconds) * time.Second
-			}
-		}
-		if attempt == 3 {
-			break
-		}
-		select {
-		case <-ctx.Done():
+		if ctx.Err() != nil {
 			return nil, ctx.Err()
-		case <-time.After(wait):
+		}
+		if !retryable(err) {
+			return nil, fmt.Errorf("TCGdex %s: %w", endpoint, err)
+		}
+		if attempt < 3 {
+			if err := wait(ctx, retryDelay(err, attempt)); err != nil {
+				return nil, err
+			}
 		}
 	}
-	return nil, fmt.Errorf("TCGdex %s: %w", endpoint, last)
+	return nil, fmt.Errorf("%w: TCGdex %s: %w", service.ErrSourceUnavailable, endpoint, last)
 }
+
+var _ service.Source = (*Client)(nil)

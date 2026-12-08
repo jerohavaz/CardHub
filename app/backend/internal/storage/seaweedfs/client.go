@@ -3,14 +3,19 @@ package seaweedfs
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
+	"mime"
 	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"path"
 	"strings"
 
 	"cardwise/backend/internal/httpclient"
+	"cardwise/backend/internal/storage"
 )
 
 type Client struct {
@@ -36,25 +41,21 @@ func (c *Client) endpoint(key string) (string, error) {
 	return c.base + "/" + strings.Join(parts, "/"), nil
 }
 
-func (c *Client) Copy(ctx context.Context, source, key string) error {
-	u, err := url.Parse(source)
-	if err != nil || u.Scheme != "https" || u.Host != "assets.tcgdex.net" || u.User != nil {
-		return fmt.Errorf("invalid upstream asset URL")
-	}
+// Put stores a file using the filer's multipart upload API.
+func (c *Client) Put(ctx context.Context, key, contentType string, data []byte) error {
 	endpoint, err := c.endpoint(key)
 	if err != nil {
 		return err
 	}
-	data, err := c.http.Read(ctx, http.MethodGet, source, "", nil, 16<<20)
-	if err != nil {
-		return err
-	}
-	if len(data) < 12 || string(data[:4]) != "RIFF" || string(data[8:12]) != "WEBP" {
-		return fmt.Errorf("invalid webp asset")
-	}
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
-	part, err := writer.CreateFormFile("file", path.Base(key))
+	header := make(textproto.MIMEHeader)
+	header.Set("Content-Disposition", mime.FormatMediaType("form-data", map[string]string{
+		"name":     "file",
+		"filename": path.Base(key),
+	}))
+	header.Set("Content-Type", contentType)
+	part, err := writer.CreatePart(header)
 	if err != nil {
 		return err
 	}
@@ -64,14 +65,30 @@ func (c *Client) Copy(ctx context.Context, source, key string) error {
 	if err := writer.Close(); err != nil {
 		return err
 	}
-	_, err = c.http.Read(ctx, http.MethodPost, endpoint, writer.FormDataContentType(), &body, 1<<20)
-	return err
+	_, err = c.http.PostData(ctx, endpoint, writer.FormDataContentType(), &body, 1<<20)
+	if err != nil {
+		return fmt.Errorf("upload %s: %w", key, err)
+	}
+	return nil
 }
 
-func (c *Client) Get(ctx context.Context, key string) (*http.Response, error) {
+// Get opens an object stream. The caller owns the returned reader.
+func (c *Client) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	endpoint, err := c.endpoint(key)
 	if err != nil {
 		return nil, err
 	}
-	return c.http.Do(ctx, http.MethodGet, endpoint, "", nil)
+	res, err := c.http.GetStream(ctx, endpoint)
+	if err != nil {
+		var status *httpclient.StatusError
+		if errors.As(err, &status) && status.Code == http.StatusNotFound {
+			return nil, storage.ErrNotFound
+		}
+		return nil, fmt.Errorf("read %s: %w", key, err)
+	}
+	if res.StatusCode != http.StatusOK {
+		_ = res.Body.Close()
+		return nil, fmt.Errorf("unexpected storage response status %d", res.StatusCode)
+	}
+	return res.Body, nil
 }

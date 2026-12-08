@@ -16,7 +16,6 @@ import (
 	catalogstore "cardwise/backend/internal/catalog/store"
 	db "cardwise/backend/internal/database/generated"
 	exampleservice "cardwise/backend/internal/example/service"
-	"cardwise/backend/internal/httpclient"
 	identity "cardwise/backend/internal/identity/service"
 	identitystore "cardwise/backend/internal/identity/store"
 	"cardwise/backend/internal/token"
@@ -164,7 +163,8 @@ func setup(t *testing.T) *fixture {
 			svc,
 			verifier,
 			logger,
-			catalogservice.New(catalogstore.New(pool), nil, logger, httpclient.New()),
+			catalogservice.New(catalogstore.NewStore(pool), nil, nil, logger),
+			true,
 		),
 	}
 }

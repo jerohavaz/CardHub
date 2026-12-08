@@ -74,7 +74,9 @@ func runServe(ctx context.Context) error {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		catalog.Run(syncCtx, catalogCfg.Locales, catalogCfg.RequestsPerSecond, catalogCfg.Interval)
+		if catalogCfg.SyncEnabled {
+			catalog.Run(syncCtx, catalogCfg.Locales, catalogCfg.Daily, catalogCfg.RetryInterval)
+		}
 	}()
 	defer func() {
 		stopSync()
@@ -85,7 +87,7 @@ func runServe(ctx context.Context) error {
 	return api.Serve(
 		ctx,
 		cfg.HTTPAddr,
-		api.Router(example, identity, verifier, logger, catalog),
+		api.Router(example, identity, verifier, logger, catalog, cfg.DocsEnabled),
 		logger,
 	)
 }

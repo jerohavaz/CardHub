@@ -6,19 +6,35 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"cardwise/backend/internal/catalog/schedule"
 )
 
 type CatalogConfig struct {
 	Locales           []string
-	Interval          time.Duration
+	SyncEnabled       bool
+	Daily             schedule.Daily
+	RetryInterval     time.Duration
 	RequestsPerSecond int
 	FilerURL          string
 }
 
 func LoadCatalog() (CatalogConfig, error) {
-	interval, err := time.ParseDuration(Env("CATALOG_SYNC_INTERVAL", "24h"))
-	if err != nil || interval < 0 {
-		return CatalogConfig{}, fmt.Errorf("invalid CATALOG_SYNC_INTERVAL")
+	// Preserve the old explicit "disabled" setting when no new override is set.
+	enabled, err := BoolEnv("CATALOG_SYNC_ENABLED", Env("CATALOG_SYNC_INTERVAL", "") != "0s")
+	if err != nil {
+		return CatalogConfig{}, err
+	}
+	daily, err := schedule.Parse(
+		Env("CATALOG_SYNC_TIME", "04:00"),
+		Env("CATALOG_SYNC_TIMEZONE", "UTC"),
+	)
+	if err != nil {
+		return CatalogConfig{}, fmt.Errorf("catalog schedule: %w", err)
+	}
+	retry, err := DurationEnv("CATALOG_SYNC_RETRY_INTERVAL", 15*time.Minute)
+	if err != nil {
+		return CatalogConfig{}, err
 	}
 	rate, err := strconv.Atoi(Env("CATALOG_REQUESTS_PER_SECOND", "5"))
 	if err != nil || rate < 1 || rate > 50 {
@@ -47,7 +63,9 @@ func LoadCatalog() (CatalogConfig, error) {
 	}
 	return CatalogConfig{
 		Locales:           locales,
-		Interval:          interval,
+		SyncEnabled:       enabled,
+		Daily:             daily,
+		RetryInterval:     retry,
 		RequestsPerSecond: rate,
 		FilerURL:          filer,
 	}, nil
