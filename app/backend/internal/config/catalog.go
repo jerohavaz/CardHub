@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/hex"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -17,6 +18,8 @@ type CatalogConfig struct {
 	RetryInterval     time.Duration
 	RequestsPerSecond int
 	FilerURL          string
+	SnapshotURL       string
+	SnapshotSHA256    string
 }
 
 func LoadCatalog() (CatalogConfig, error) {
@@ -61,6 +64,20 @@ func LoadCatalog() (CatalogConfig, error) {
 		u.Fragment != "" {
 		return CatalogConfig{}, fmt.Errorf("invalid SEAWEEDFS_FILER_URL")
 	}
+	snapshotURL := Env("CATALOG_SNAPSHOT_URL", "")
+	if snapshotURL != "" {
+		u, err := url.Parse(snapshotURL)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" {
+			return CatalogConfig{}, fmt.Errorf("CATALOG_SNAPSHOT_URL must be an HTTPS URL")
+		}
+	}
+	checksum := Env("CATALOG_SNAPSHOT_SHA256", "")
+	if checksum != "" {
+		raw, err := hex.DecodeString(checksum)
+		if err != nil || len(raw) != 32 {
+			return CatalogConfig{}, fmt.Errorf("CATALOG_SNAPSHOT_SHA256 must be a 64-character hex digest")
+		}
+	}
 	return CatalogConfig{
 		Locales:           locales,
 		SyncEnabled:       enabled,
@@ -68,5 +85,7 @@ func LoadCatalog() (CatalogConfig, error) {
 		RetryInterval:     retry,
 		RequestsPerSecond: rate,
 		FilerURL:          filer,
+		SnapshotURL:       snapshotURL,
+		SnapshotSHA256:    checksum,
 	}, nil
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -15,9 +16,12 @@ func main() {
 	}
 }
 
+const usage = "usage: cardwise <serve|migrate|init|bootstrap|catalog-sync|" +
+	"catalog-export|catalog-import>"
+
 func run(args []string) error {
 	if len(args) != 1 {
-		return fmt.Errorf("usage: cardwise <serve|migrate|init|bootstrap|catalog-sync>")
+		return errors.New(usage)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -29,14 +33,15 @@ func run(args []string) error {
 		return runMigrate(ctx)
 	case "bootstrap":
 		return runCatalog(ctx, false)
+	case "catalog-export", "catalog-import":
+		return runSnapshot(ctx, args[0] == "catalog-export")
 	case "catalog-sync":
 		return runCatalog(ctx, true)
 	case "init":
 		return runInit(ctx)
 	default:
 		return fmt.Errorf(
-			"unknown command %q; usage: cardwise <serve|migrate|init|bootstrap|catalog-sync>",
-			args[0],
+			"unknown command %q; %s", args[0], usage,
 		)
 	}
 }

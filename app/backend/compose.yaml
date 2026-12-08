@@ -119,6 +119,8 @@ services:
       CATALOG_SYNC_RETRY_INTERVAL: ${CATALOG_SYNC_RETRY_INTERVAL:-15m}
       # Legacy 0s disables scheduled synchronization unless explicitly overridden.
       CATALOG_SYNC_INTERVAL: ${CATALOG_SYNC_INTERVAL:-}
+      CATALOG_SNAPSHOT_URL: ${CATALOG_SNAPSHOT_URL:-}
+      CATALOG_SNAPSHOT_SHA256: ${CATALOG_SNAPSHOT_SHA256:-}
       CATALOG_REQUESTS_PER_SECOND: ${CATALOG_REQUESTS_PER_SECOND:-5}
       SEAWEEDFS_FILER_URL: http://seaweedfs:8888
       JWT_KEY_PATH: /run/keys/jwt-private.pem
