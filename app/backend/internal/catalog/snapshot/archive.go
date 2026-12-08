@@ -35,7 +35,7 @@ func validAssetKey(key string) bool {
 
 func writeEntry(w *tar.Writer, name string, data []byte) error {
 	if err := w.WriteHeader(&tar.Header{
-		Name: name, Mode: 0600, Size: int64(len(data)), Typeflag: tar.TypeReg,
+		Name: name, Mode: 0o600, Size: int64(len(data)), Typeflag: tar.TypeReg,
 	}); err != nil {
 		return err
 	}

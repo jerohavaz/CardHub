@@ -37,7 +37,11 @@ func TestArchiveEntryLimit(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := nextEntry(tar.NewReader(bytes.NewReader(buf.Bytes())), "manifest.json", 3); err == nil {
+	if _, err := nextEntry(
+		tar.NewReader(bytes.NewReader(buf.Bytes())),
+		"manifest.json",
+		3,
+	); err == nil {
 		t.Fatal("accepted oversized archive entry")
 	}
 }

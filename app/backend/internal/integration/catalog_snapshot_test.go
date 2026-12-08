@@ -86,14 +86,24 @@ func TestCatalogSnapshotRoundTrip(t *testing.T) {
 	manager := snapshot.New(target, targetAssets)
 
 	// A checksum failure rolls back all catalog rows, even after asset writes.
-	err = manager.Import(ctx, bytes.NewReader(archive.Bytes()), []string{"de"}, strings.Repeat("0", 64))
+	err = manager.Import(
+		ctx,
+		bytes.NewReader(archive.Bytes()),
+		[]string{"de"},
+		strings.Repeat("0", 64),
+	)
 	if err == nil {
 		t.Fatal("accepted incorrect checksum")
 	}
 	if empty, err := manager.Empty(ctx); err != nil || !empty {
 		t.Fatalf("failed restore left catalog rows: empty=%v err=%v", empty, err)
 	}
-	if err := manager.Import(ctx, bytes.NewReader(archive.Bytes()), []string{"de"}, hash); err != nil {
+	if err := manager.Import(
+		ctx,
+		bytes.NewReader(archive.Bytes()),
+		[]string{"de"},
+		hash,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if complete, err := manager.Initialized(ctx, []string{"de"}); err != nil || !complete {
@@ -107,7 +117,12 @@ func TestCatalogSnapshotRoundTrip(t *testing.T) {
 	if !bytes.Equal(assets[*got.ImageLow], targetAssets[*got.ImageLow]) || len(targetAssets) != 2 {
 		t.Fatalf("restored assets=%v", targetAssets)
 	}
-	if err := manager.Import(ctx, bytes.NewReader(archive.Bytes()), []string{"de"}, hash); err == nil {
+	if err := manager.Import(
+		ctx,
+		bytes.NewReader(archive.Bytes()),
+		[]string{"de"},
+		hash,
+	); err == nil {
 		t.Fatal("accepted restore into non-empty catalog")
 	}
 }

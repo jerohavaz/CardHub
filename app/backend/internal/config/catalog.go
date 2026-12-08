@@ -75,7 +75,9 @@ func LoadCatalog() (CatalogConfig, error) {
 	if checksum != "" {
 		raw, err := hex.DecodeString(checksum)
 		if err != nil || len(raw) != 32 {
-			return CatalogConfig{}, fmt.Errorf("CATALOG_SNAPSHOT_SHA256 must be a 64-character hex digest")
+			return CatalogConfig{}, fmt.Errorf(
+				"CATALOG_SNAPSHOT_SHA256 must be a 64-character hex digest",
+			)
 		}
 	}
 	return CatalogConfig{
