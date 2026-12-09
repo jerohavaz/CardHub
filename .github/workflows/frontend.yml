@@ -62,7 +62,14 @@ jobs:
         run: |
           sdk=$(sed -n 's/^android-compileSdk = "\([0-9]*\)".*/\1/p' gradle/libs.versions.toml)
           test -n "$sdk"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-$sdk"
+          # SDK platform packages use a minor version starting at API 37.
+          if [ "$sdk" -ge 37 ]; then
+            sdk="$sdk.0"
+          fi
+          if [ ! -f "$ANDROID_HOME/platforms/android-$sdk/android.jar" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-$sdk"
+          fi
+          test -f "$ANDROID_HOME/platforms/android-$sdk/android.jar"
           chmod +x gradlew
 
       - name: Run Android lint
