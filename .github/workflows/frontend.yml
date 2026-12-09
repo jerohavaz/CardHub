@@ -59,6 +59,18 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Identify Xcode version
+        if: matrix.id == 'ios'
+        id: xcode
+        run: echo "version=$(xcodebuild -version | shasum -a 256 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Kotlin/Native toolchain
+        if: matrix.id == 'ios'
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('app/frontend/gradle/libs.versions.toml') }}
+
       - name: Install Android compile SDK
         run: |
           sdk=$(sed -n 's/^android-compileSdk = "\([0-9]*\)".*/\1/p' gradle/libs.versions.toml)
@@ -147,8 +159,9 @@ jobs:
         env:
           GRADLE_TASK: ${{ matrix.task }}
           CARDWISE_TEST_BACKEND_LOG: ${{ runner.temp }}/cardwise-backend.log
-        # Force execution because the tests depend on an external database.
-        run: ./gradlew "$GRADLE_TASK" --max-workers=2 --rerun-tasks --no-build-cache --stacktrace
+        # Always execute the test task against the fresh database, but let
+        # Gradle reuse cached compilation/linking work where supported.
+        run: ./gradlew "$GRADLE_TASK" --rerun --max-workers=2 --stacktrace
 
       - name: Upload reports
         if: always()
@@ -178,7 +191,3 @@ jobs:
           # Development logs contain OTPs; never upload them as artifacts.
           rm -f "$RUNNER_TEMP/cardwise-backend.log" "$RUNNER_TEMP/cardwise-test-key.pem" \
             "$RUNNER_TEMP/cardwise-backend.pid" "$RUNNER_TEMP/pg-password"
-
-# Both integration jobs exercise common API tests; the additional Android
-# authentication lifecycle tests are host-only. YAML and shell syntax verified.
-# Gradle execution and actual GitHub runner execution remain unverified.
