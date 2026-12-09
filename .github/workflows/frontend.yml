@@ -1,0 +1,172 @@
+name: Frontend CI
+
+on:
+  push:
+    paths:
+      - "app/frontend/**"
+      - "app/backend/**"
+      - ".github/workflows/frontend.yml"
+  pull_request:
+    paths:
+      - "app/frontend/**"
+      - "app/backend/**"
+      - ".github/workflows/frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Frontend / ${{ matrix.check }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: Lint
+            id: lint
+            runner: ubuntu-24.04
+            task: ":androidApp:lintDebug"
+          - check: Android integration
+            id: android
+            runner: ubuntu-24.04
+            task: ":shared:testAndroidHostTest"
+          - check: iOS integration
+            id: ios
+            runner: macos-15
+            task: ":shared:iosSimulatorArm64Test"
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: app/frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android compile SDK
+        run: |
+          sdk=$(sed -n 's/^android-compileSdk = "\([0-9]*\)".*/\1/p' gradle/libs.versions.toml)
+          test -n "$sdk"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-$sdk"
+          chmod +x gradlew
+
+      - name: Run Android lint
+        if: matrix.id == 'lint'
+        # Use the app's configured lint task. Dedicated shared Kotlin
+        # and Swift lint require additional project configuration.
+        run: ./gradlew :androidApp:lintDebug --stacktrace
+
+      - uses: actions/setup-go@v6
+        if: matrix.id != 'lint'
+        with:
+          go-version: "1.27.3"
+          cache-dependency-path: app/backend/go.sum
+
+      - name: Start PostgreSQL
+        if: matrix.id != 'lint'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            docker run --rm -d --name cardwise-test-db \
+              -e POSTGRES_DB=cardwise_test \
+              -e POSTGRES_USER=cardwise \
+              -e POSTGRES_PASSWORD=test-only \
+              -p 127.0.0.1:5432:5432 postgres:18.6-alpine
+
+            for attempt in {1..60}; do
+              if docker exec cardwise-test-db pg_isready -h 127.0.0.1 -U cardwise -d cardwise_test; then
+                exit 0
+              fi
+              sleep 1
+            done
+            echo "::error::PostgreSQL did not become ready"
+            exit 1
+          fi
+
+          # macOS runners do not support Docker service containers.
+          brew list --versions postgresql@18 || brew install postgresql@18
+          export PATH="$(brew --prefix postgresql@18)/bin:$PATH"
+          printf '%s\n' test-only > "$RUNNER_TEMP/pg-password"
+          initdb -D "$RUNNER_TEMP/cardwise-pg" -U cardwise -A scram-sha-256 --pwfile="$RUNNER_TEMP/pg-password"
+          rm -f "$RUNNER_TEMP/pg-password"
+          pg_ctl -D "$RUNNER_TEMP/cardwise-pg" -l "$RUNNER_TEMP/postgres.log" -o "-h 127.0.0.1 -p 5432" -w start
+          PGPASSWORD=test-only createdb -h 127.0.0.1 -U cardwise cardwise_test
+
+      - name: Build and start backend
+        if: matrix.id != 'lint'
+        working-directory: app/backend
+        env:
+          APP_ENV: development
+          DATABASE_URL: postgres://cardwise:test-only@127.0.0.1:5432/cardwise_test?sslmode=disable
+          HTTP_ADDR: 127.0.0.1:8080
+          JWT_KEY_PATH: ${{ runner.temp }}/cardwise-test-key.pem
+          GOFLAGS: -mod=readonly
+        run: |
+          umask 077
+          export AUTH_OTP_SECRET="$(openssl rand -hex 32)"
+          go build -trimpath -o "$RUNNER_TEMP/cardwise" ./cmd/cardwise
+          "$RUNNER_TEMP/cardwise" migrate
+          "$RUNNER_TEMP/cardwise" init
+          nohup "$RUNNER_TEMP/cardwise" serve > "$RUNNER_TEMP/cardwise-backend.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/cardwise-backend.pid"
+
+          for attempt in {1..60}; do
+            kill -0 "$(cat "$RUNNER_TEMP/cardwise-backend.pid")"
+            if [ "$(curl -fsS --max-time 2 http://127.0.0.1:8080/healthz 2>/dev/null || true)" = ok ]; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Backend did not become healthy"
+          exit 1
+
+      - name: Run integration tests
+        if: matrix.id != 'lint'
+        env:
+          GRADLE_TASK: ${{ matrix.task }}
+          CARDWISE_TEST_BACKEND_LOG: ${{ runner.temp }}/cardwise-backend.log
+        # Force execution because the tests depend on an external database.
+        run: ./gradlew "$GRADLE_TASK" --max-workers=2 --rerun-tasks --no-build-cache --stacktrace
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-${{ matrix.id }}-reports
+          path: |
+            app/frontend/androidApp/build/reports/lint-results*
+            app/frontend/shared/build/reports/
+            app/frontend/shared/build/test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Stop test services
+        if: always() && matrix.id != 'lint'
+        run: |
+          if [ -f "$RUNNER_TEMP/cardwise-backend.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/cardwise-backend.pid")" 2>/dev/null || true
+          fi
+
+          if [ "$RUNNER_OS" = Linux ]; then
+            docker rm -f cardwise-test-db 2>/dev/null || true
+          elif [ -d "$RUNNER_TEMP/cardwise-pg" ]; then
+            "$(brew --prefix postgresql@18)/bin/pg_ctl" -D "$RUNNER_TEMP/cardwise-pg" -m fast -w stop || true
+          fi
+
+          # Development logs contain OTPs; never upload them as artifacts.
+          rm -f "$RUNNER_TEMP/cardwise-backend.log" "$RUNNER_TEMP/cardwise-test-key.pem" \
+            "$RUNNER_TEMP/cardwise-backend.pid" "$RUNNER_TEMP/pg-password"
