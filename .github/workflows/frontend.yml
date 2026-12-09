@@ -2,6 +2,7 @@ name: Frontend CI
 
 on:
   push:
+    branches: [main]
     paths:
       - "app/frontend/**"
       - "app/backend/**"
@@ -177,3 +178,7 @@ jobs:
           # Development logs contain OTPs; never upload them as artifacts.
           rm -f "$RUNNER_TEMP/cardwise-backend.log" "$RUNNER_TEMP/cardwise-test-key.pem" \
             "$RUNNER_TEMP/cardwise-backend.pid" "$RUNNER_TEMP/pg-password"
+
+# Both integration jobs exercise common API tests; the additional Android
+# authentication lifecycle tests are host-only. YAML and shell syntax verified.
+# Gradle execution and actual GitHub runner execution remain unverified.
