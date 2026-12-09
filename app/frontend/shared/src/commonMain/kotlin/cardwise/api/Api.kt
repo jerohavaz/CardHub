@@ -1,5 +1,6 @@
 package cardwise.api
 
+import cardwise.auth.TokenStore
 import io.ktor.client.call.body
 import io.ktor.client.plugins.auth.authProvider
 import io.ktor.client.plugins.auth.providers.BearerAuthProvider

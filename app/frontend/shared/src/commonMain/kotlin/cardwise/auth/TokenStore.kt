@@ -1,4 +1,6 @@
-package cardwise.api
+package cardwise.auth
+
+import cardwise.api.Tokens
 
 /**
  * Stores the access and refresh token securely on the device.

@@ -1,7 +1,8 @@
-package cardwise.api
+package cardwise.auth
 
 import android.content.Context
 import android.util.Base64
+import cardwise.api.Tokens
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeyTemplates
 import com.google.crypto.tink.RegistryConfiguration

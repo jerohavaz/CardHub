@@ -1,6 +1,7 @@
-package cardwise.api
+package cardwise.auth
 
 import android.content.Context
+import cardwise.api.Tokens
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After

@@ -1,5 +1,6 @@
-package cardwise.api
+package cardwise.auth
 
+import cardwise.api.Tokens
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
