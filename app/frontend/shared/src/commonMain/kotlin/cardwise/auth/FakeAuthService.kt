@@ -1,0 +1,77 @@
+package cardwise.auth
+
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+
+/**
+ * In-memory stand-in for the backend, used by previews and tests.
+ *
+ * - The code is always [Code].
+ * - Usernames in [TakenUsernames] are already taken.
+ * - A new code can only be requested after [ResendAfter], like the real backend.
+ */
+class FakeAuthService(
+    signedIn: Boolean = false,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+) : AuthService {
+
+    private var user: AuthUser? = if (signedIn) AuthUser("demo@cardwise.app", "demo", onboardingRequired = false) else null
+    private var pendingEmail: String? = null
+    private val usernames = mutableMapOf<String, String>()
+    private val lastCodeSent = mutableMapOf<String, TimeMark>()
+
+    override suspend fun requestCode(email: String): CodeChallenge {
+        delay(Latency)
+        val address = email.trim().lowercase()
+        if (!isValidEmail(address)) throw AuthException(AuthError.InvalidEmail)
+        val last = lastCodeSent[address]
+        if (last != null && last.elapsedNow() < ResendAfter) throw AuthException(AuthError.TooManyRequests)
+        lastCodeSent[address] = timeSource.markNow()
+        pendingEmail = address
+        return CodeChallenge(
+            challengeId = "fake-$address",
+            resendAfterSeconds = ResendAfter.inWholeSeconds.toInt(),
+            expiresInSeconds = ExpiresIn.inWholeSeconds.toInt(),
+        )
+    }
+
+    override suspend fun verify(challengeId: String, code: String): Boolean {
+        delay(Latency)
+        val email = pendingEmail
+        if (email == null || challengeId != "fake-$email" || code != Code) throw AuthException(AuthError.WrongCode)
+        val username = usernames[email]
+        user = AuthUser(email, username, onboardingRequired = username == null)
+        return username == null
+    }
+
+    override suspend fun currentUser(): AuthUser? {
+        delay(Latency)
+        return user
+    }
+
+    override suspend fun setUsername(username: String) {
+        delay(Latency)
+        val current = user ?: throw AuthException(AuthError.Unknown)
+        if (!isValidUsername(username)) throw AuthException(AuthError.InvalidUsername)
+        if (username.lowercase() in TakenUsernames) throw AuthException(AuthError.UsernameTaken)
+        usernames[current.email] = username
+        user = current.copy(username = username, onboardingRequired = false)
+    }
+
+    override suspend fun logout() {
+        delay(Latency)
+        user = null
+        pendingEmail = null
+    }
+
+    companion object {
+        const val Code = "123456"
+        val TakenUsernames = setOf("taken", "admin", "cardwise")
+        val ResendAfter = 60.seconds
+        val ExpiresIn = 600.seconds
+        private val Latency = 600.milliseconds
+    }
+}

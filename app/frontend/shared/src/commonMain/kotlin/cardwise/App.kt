@@ -1,49 +1,88 @@
 package cardwise
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.safeContentPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import org.jetbrains.compose.resources.painterResource
-
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import cardwise.auth.AuthLoadingScreen
+import cardwise.auth.AuthService
+import cardwise.auth.AuthStep
+import cardwise.auth.AuthViewModel
+import cardwise.auth.CodeScreen
+import cardwise.auth.EmailScreen
+import cardwise.auth.FakeAuthService
+import cardwise.auth.UsernameScreen
+import cardwise.designsystem.components.ButtonVariant
+import cardwise.designsystem.components.CardwiseButton
+import cardwise.designsystem.theme.CardwiseTheme
 import cardwise.shared.generated.resources.Res
-import cardwise.shared.generated.resources.compose_multiplatform
+import cardwise.shared.generated.resources.action_logout
+import cardwise.shared.generated.resources.home_placeholder
+import cardwise.shared.generated.resources.home_signed_in_as
+import org.jetbrains.compose.resources.stringResource
 
+/**
+ * Entry point of the app.
+ *
+ * @param authService talks to the backend. Each platform passes its own; the fake default is for previews.
+ */
 @Composable
-@Preview
-fun App() {
-    MaterialTheme {
-        var showContent by remember { mutableStateOf(false) }
-        Column(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .safeContentPadding()
-                .fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Button(onClick = { showContent = !showContent }) {
-                Text("Click me!")
-            }
-            AnimatedVisibility(showContent) {
-                val greeting = remember { Greeting().greet() }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(painterResource(Res.drawable.compose_multiplatform), null)
-                    Text("Compose: $greeting")
-                }
+fun App(authService: AuthService = remember { FakeAuthService() }) {
+    CardwiseTheme {
+        val auth = viewModel { AuthViewModel(authService) }
+        val state = auth.state
+        Crossfade(targetState = state.step) { step ->
+            when (step) {
+                AuthStep.Loading -> AuthLoadingScreen()
+                AuthStep.Email -> EmailScreen(state, auth::onEmailChange, auth::submitEmail)
+                AuthStep.Code -> CodeScreen(state, auth::onCodeChange, auth::submitCode, auth::resendCode, auth::changeEmail)
+                AuthStep.Username -> UsernameScreen(state, auth::onUsernameChange, auth::submitUsername)
+                AuthStep.SignedIn -> HomePlaceholder(state.signedInAs.orEmpty(), onLogout = auth::logout)
             }
         }
+    }
+}
+
+/** Stand-in for the home screen until the main tabs exist. */
+@Composable
+private fun HomePlaceholder(username: String, onLogout: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CardwiseTheme.colors.screen)
+            .safeDrawingPadding()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            stringResource(Res.string.home_signed_in_as, username),
+            style = CardwiseTheme.typography.title,
+            color = CardwiseTheme.colors.text,
+        )
+        Text(
+            stringResource(Res.string.home_placeholder),
+            style = CardwiseTheme.typography.body,
+            color = CardwiseTheme.colors.muted,
+            textAlign = TextAlign.Center,
+        )
+        CardwiseButton(
+            text = stringResource(Res.string.action_logout),
+            onClick = onLogout,
+            variant = ButtonVariant.Danger,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
