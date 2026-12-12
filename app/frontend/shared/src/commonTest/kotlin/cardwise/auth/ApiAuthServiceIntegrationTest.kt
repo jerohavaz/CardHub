@@ -68,11 +68,3 @@ class ApiAuthServiceIntegrationTest {
         assertEquals(AuthError.Network, errorOf { offline.requestCode(email()) })
     }
 }
-
-/** Keeps the tokens in memory, so the test needs no platform storage. */
-private class MemoryTokenStore : TokenStore {
-    private var tokens: Tokens? = null
-    override fun save(tokens: Tokens) { this.tokens = tokens }
-    override fun load(): Tokens? = tokens
-    override fun clear() { tokens = null }
-}
