@@ -67,6 +67,7 @@ class AuthViewModelTest {
         assertEquals(AuthStep.Code, vm.state.step)
 
         vm.onCodeChange(FakeAuthService.Code)
+        vm.submitCode()
         settle()
         assertEquals(AuthStep.Username, vm.state.step)
 
@@ -84,6 +85,7 @@ class AuthViewModelTest {
         signInUntilCode(vm)
 
         vm.onCodeChange("111111")
+        vm.submitCode()
         settle()
         assertEquals(AuthStep.Code, vm.state.step)
         assertEquals(AuthError.WrongCode, vm.state.error)
@@ -105,6 +107,7 @@ class AuthViewModelTest {
         settle()
         signInUntilCode(vm)
         vm.onCodeChange(FakeAuthService.Code)
+        vm.submitCode()
         settle()
 
         vm.onUsernameChange("taken")
@@ -149,6 +152,7 @@ class AuthViewModelTest {
         settle()
         signInUntilCode(vm)
         vm.onCodeChange(FakeAuthService.Code)
+        vm.submitCode()
         settle()
         vm.onUsernameChange("alex")
         vm.submitUsername()
@@ -160,6 +164,7 @@ class AuthViewModelTest {
         advanceTimeBy(FakeAuthService.ResendAfter.inWholeMilliseconds)
         signInUntilCode(vm)
         vm.onCodeChange(FakeAuthService.Code)
+        vm.submitCode()
         settle()
         assertEquals(AuthStep.SignedIn, vm.state.step)
         assertEquals("alex", vm.state.signedInAs)

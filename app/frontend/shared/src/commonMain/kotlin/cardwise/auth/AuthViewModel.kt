@@ -69,7 +69,6 @@ class AuthViewModel(private val service: AuthService) : ViewModel() {
     fun onCodeChange(value: String) {
         val code = value.filter { it.isDigit() }.take(CodeLength)
         state = state.copy(code = code, error = null)
-        if (code.length == CodeLength) submitCode()
     }
 
     fun submitCode() {

@@ -17,8 +17,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
@@ -74,7 +78,7 @@ fun EmailScreen(
     InfoBanner(stringResource(Res.string.auth_email_hint))
 }
 
-/** Step 2: enter the 6-digit code. Sends itself as soon as 6 digits are typed. */
+/** Step 2: enter the 6-digit code and confirm it. */
 @Composable
 fun CodeScreen(
     state: AuthUiState,
@@ -94,6 +98,7 @@ fun CodeScreen(
         onValueChange = onCodeChange,
         label = stringResource(Res.string.auth_code_label),
         placeholder = stringResource(Res.string.auth_code_placeholder),
+        modifier = Modifier.focusOnStart(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         isError = state.error == AuthError.WrongCode,
         onDone = onSubmit,
@@ -129,6 +134,7 @@ fun UsernameScreen(
         onValueChange = onUsernameChange,
         label = stringResource(Res.string.auth_username_label),
         placeholder = stringResource(Res.string.auth_username_placeholder),
+        modifier = Modifier.focusOnStart(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
         isError = state.error == AuthError.UsernameTaken || state.error == AuthError.InvalidUsername,
         onDone = onSubmit,
@@ -140,6 +146,14 @@ fun UsernameScreen(
     )
     ErrorText(state.error)
     SubmitButton(Res.string.auth_username_submit, busy = state.isBusy, enabled = state.canSubmitUsername, onClick = onSubmit)
+}
+
+/** Puts the cursor into the field when the screen appears, so the keyboard stays open from step to step. */
+@Composable
+private fun Modifier.focusOnStart(): Modifier {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requester.requestFocus() }
+    return focusRequester(requester)
 }
 
 @Composable

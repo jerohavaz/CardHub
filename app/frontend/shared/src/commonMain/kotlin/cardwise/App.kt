@@ -1,6 +1,10 @@
 package cardwise
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,7 +45,11 @@ fun App(authService: AuthService) {
     CardwiseTheme {
         val auth = viewModel { AuthViewModel(authService) }
         val state = auth.state
-        Crossfade(targetState = state.step) { step ->
+        AnimatedContent(
+            targetState = state.step,
+            // The old screen fades out before the new one fades in, so the two never overlap.
+            transitionSpec = { fadeIn(tween(200, delayMillis = 100)) togetherWith fadeOut(tween(100)) },
+        ) { step ->
             when (step) {
                 AuthStep.Loading -> AuthLoadingScreen()
                 AuthStep.Email -> EmailScreen(state, auth::onEmailChange, auth::submitEmail)
