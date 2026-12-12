@@ -15,27 +15,18 @@ Install golangci-lint:
 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
 ```
 
-Ensure `$(go env GOPATH)/bin` is available in your `PATH`.
-
-sqlc is version-pinned in the Makefile and does not require a separate installation.
+Add `$(go env GOPATH)/bin` to your `PATH`. The Makefile manages the sqlc version.
 
 ## Getting Started
 
-Copy the environment configuration:
+Copy the environment file and generate an OTP secret:
 
 ```sh
 cp .env.example .env
-```
-
-Generate the required OTP secret:
-
-```sh
 openssl rand -hex 32
 ```
 
-Set `AUTH_OTP_SECRET` in `.env` to the generated value and configure the remaining credentials.
-
-Start the backend:
+Set `AUTH_OTP_SECRET` and the database credentials in `.env`, then run:
 
 ```sh
 make up
@@ -80,13 +71,7 @@ Formatting uses gofumpt, goimports, and golines with a target line length of 100
 
 ## Testing
 
-Run unit tests:
-
-```sh
-make test
-```
-
-Start a temporary PostgreSQL database for integration testing:
+Run unit tests with `make test`. For integration tests:
 
 ```sh
 docker run --rm -d \
@@ -96,30 +81,14 @@ docker run --rm -d \
   -e POSTGRES_PASSWORD=test-only \
   -p 127.0.0.1:5433:5432 \
   postgres:18.6-alpine
-```
-
-Configure the test database connection:
-
-```sh
+# Once PostgreSQL is ready:
 export TEST_DATABASE_URL="postgres://cardwise:test-only@localhost:5433/cardwise_test?sslmode=disable"
-```
-
-Once PostgreSQL is ready, run:
-
-```sh
 make test-integration
 make test-race
-```
-
-Integration tests automatically apply migrations and create and remove isolated database schemas.
-
-Stop and remove the temporary database:
-
-```sh
 docker stop cardwise-test-db
 ```
 
-CI verifies generated code, formatting, dependency integrity, linting, unit tests, PostgreSQL integration tests, and compilation.
+Integration tests manage isolated schemas and migrations. CI checks generated code, formatting, dependencies, linting, tests, and compilation.
 
 ## Project Structure
 
@@ -139,6 +108,8 @@ backend/
 ├── .golangci.yaml
 ├── .env.example
 ├── compose.yaml
+├── compose.dev.yaml
+├── traefik/                # Routing and certificate provisioning
 ├── Dockerfile
 ├── Makefile
 ├── sqlc.yaml
@@ -184,15 +155,52 @@ Revoking refresh sessions does not invalidate previously issued access tokens be
 
 ## Deployment
 
-The backend runs as a single non-root application container with a read-only filesystem and persistent Ed25519 signing-key storage.
+Production uses Traefik and Certbot for publicly trusted HTTPS on a static public IPv4 address. No domain or custom client CA is required.
 
-Traefik is managed externally and is responsible for:
+Set production credentials and SMTP settings in `.env`, including:
 
-- TLS termination
-- Reverse proxying
-- IP-based rate limiting
-- Request-body limits
+```dotenv
+APP_ENV=production
+API_IP=YOUR_PUBLIC_IPV4
+ACME_EMAIL=admin@example.com
+ACME_STAGING=false
+```
 
-Keep the backend inaccessible from the public internet except through the configured reverse proxy.
+Allow inbound TCP 80 (HTTP-01 validation) and 443 (HTTPS), plus outbound HTTPS.
 
-Never commit `.env`, private signing keys, or production credentials.
+```sh
+docker compose --profile production up --build -d
+docker compose logs -f certbot traefik
+curl -i https://YOUR_PUBLIC_IPV4/healthz
+```
+
+Wait for certificate issuance before testing from outside the server network. Use `https://YOUR_PUBLIC_IPV4` as the mobile API base URL. Keep TLS verification enabled; do not use `curl -k`.
+
+### Edge policy
+
+| Policy | Default |
+| --- | --- |
+| API rate limit | 120 requests/min/IP, burst 30 |
+| Auth and email-change rate limit | Additional 30 requests/min/IP, burst 10 |
+| Request body | 2 MiB |
+| TLS | 1.2 minimum |
+| HTTP | HTTPS redirect except ACME challenges |
+| Headers | HSTS, nosniff, frame denial, no-referrer |
+
+Rate limits use token buckets and the direct peer IP. Configure trusted forwarded headers and the IP strategy if deploying behind another proxy. Application-level authentication limits remain active.
+
+Only Traefik publishes production ports. PostgreSQL uses an internal network; Certbot shares a separate network with Traefik. Never use the development override in production.
+
+### Certificates and configuration
+
+Certbot checks renewal every six hours. IP certificates last 160 hours and are published atomically for Traefik to reload without restarting. Monitor renewal logs and certificate expiry; keep port 80 reachable.
+
+Traefik's `pre_start` hook copies routing configuration into the shared volume. After modifying `traefik/dynamic.yaml`, recreate Traefik:
+
+```sh
+docker compose --profile production up -d --force-recreate traefik
+```
+
+Use `ACME_STAGING=true` only in an isolated project with separate volumes and no simultaneous port conflicts. Staging certificates are untrusted.
+
+Preserve and securely back up the database, JWT keys and certificate volumes. Never run `docker compose down -v` in production or commit secrets.
