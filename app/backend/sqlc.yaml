@@ -5,9 +5,11 @@ sql:
     schema:
       - migrations/example
       - migrations/identity
+      - migrations/catalog
     queries:
       - internal/database/queries/example
       - internal/database/queries/identity
+      - internal/database/queries/catalog
 
     gen:
       go:

@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"cardwise/backend/internal/api"
+	catalogservice "cardwise/backend/internal/catalog/service"
+	catalogstore "cardwise/backend/internal/catalog/store"
 	db "cardwise/backend/internal/database/generated"
 	exampleservice "cardwise/backend/internal/example/service"
 	identity "cardwise/backend/internal/identity/service"
@@ -148,8 +150,21 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	return &fixture{
-		t: t, ctx: ctx, pool: pool,
-		store: store, svc: svc, mail: mail, signer: controlled, cfg: cfg,
-		router: api.Router(exampleservice.New(db.New(pool)), svc, verifier, logger),
+		t:      t,
+		ctx:    ctx,
+		pool:   pool,
+		store:  store,
+		svc:    svc,
+		mail:   mail,
+		signer: controlled,
+		cfg:    cfg,
+		router: api.Router(
+			exampleservice.New(db.New(pool)),
+			svc,
+			verifier,
+			logger,
+			catalogservice.New(catalogstore.NewStore(pool), nil, nil, logger),
+			true,
+		),
 	}
 }

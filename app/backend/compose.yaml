@@ -83,6 +83,19 @@ services:
     networks: [database]
     restart: unless-stopped
 
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-dir=/data", "-ip=seaweedfs", "-ip.bind=0.0.0.0", "-filer=true"]
+    volumes:
+      - seaweedfs_data:/data
+    networks: [storage]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8888/"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
   backend:
     build:
       context: .
@@ -93,10 +106,23 @@ services:
       - command: ["init"]
         volumes:
           - jwt_private:/run/keys:rw
+      - command: ["bootstrap"]
     environment:
       <<: *database
       APP_ENV: ${APP_ENV:?required}
       HTTP_ADDR: :8080
+      CATALOG_LOCALES: ${CATALOG_LOCALES:-de}
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-}
+      CATALOG_SYNC_ENABLED: ${CATALOG_SYNC_ENABLED:-}
+      CATALOG_SYNC_TIME: ${CATALOG_SYNC_TIME:-04:00}
+      CATALOG_SYNC_TIMEZONE: ${CATALOG_SYNC_TIMEZONE:-UTC}
+      CATALOG_SYNC_RETRY_INTERVAL: ${CATALOG_SYNC_RETRY_INTERVAL:-15m}
+      # Legacy 0s disables scheduled synchronization unless explicitly overridden.
+      CATALOG_SYNC_INTERVAL: ${CATALOG_SYNC_INTERVAL:-}
+      CATALOG_SNAPSHOT_URL: ${CATALOG_SNAPSHOT_URL:-}
+      CATALOG_SNAPSHOT_SHA256: ${CATALOG_SNAPSHOT_SHA256:-}
+      CATALOG_REQUESTS_PER_SECOND: ${CATALOG_REQUESTS_PER_SECOND:-5}
+      SEAWEEDFS_FILER_URL: http://seaweedfs:8888
       JWT_KEY_PATH: /run/keys/jwt-private.pem
       JWT_ISSUER: ${JWT_ISSUER:-cardwise-identity}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-cardwise-api}
@@ -125,8 +151,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
     expose: ["8080"]
-    networks: [edge, database]
+    networks: [edge, database, storage]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -138,10 +166,13 @@ networks:
   acme:
   database:
     internal: true
+  storage:
+    internal: true
 
 volumes:
   certbot_state:
   traefik_dynamic:
   traefik_certs:
   postgres_data:
+  seaweedfs_data:
   jwt_private:

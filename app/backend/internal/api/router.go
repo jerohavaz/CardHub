@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	mw "cardwise/backend/internal/api/middleware"
+	cataloghttp "cardwise/backend/internal/catalog/http"
+	catalogservice "cardwise/backend/internal/catalog/service"
 	examplehttp "cardwise/backend/internal/example/http"
 	exampleservice "cardwise/backend/internal/example/service"
 	identityhttp "cardwise/backend/internal/identity/http"
@@ -21,6 +23,8 @@ func Router(
 	identityService *identityservice.Service,
 	verifier *token.Verifier,
 	logger *zap.Logger,
+	catalogService *catalogservice.Service,
+	docsEnabled bool,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -28,12 +32,17 @@ func Router(
 	r.Use(mw.Recover(logger))
 
 	// Protect all routes except the explicit public allowlist.
-	r.Use(mw.Authenticate(verifier))
+	r.Use(mw.Authenticate(verifier, docsEnabled))
 
 	r.Get("/healthz", health)
 
 	cfg := huma.DefaultConfig("Cardwise API", "0.1.0")
 	cfg.Info.Description = "Cardwise authenticated REST API"
+	if !docsEnabled {
+		cfg.DocsPath = ""
+		cfg.OpenAPIPath = ""
+		cfg.SchemasPath = ""
+	}
 
 	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
 		"BearerAuth": {
@@ -48,6 +57,7 @@ func Router(
 
 	examplehttp.Register(h, exampleService, logger)
 	identityhttp.Register(h, identityService, logger)
+	cataloghttp.Register(h, r, catalogService, logger)
 
 	return r
 }
