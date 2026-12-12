@@ -29,7 +29,6 @@ func (s *Store) SearchCards(ctx context.Context, p service.SearchParams) ([]serv
 	return decodeRows[service.Card](s.q.SearchCatalogCards(ctx, db.SearchCatalogCardsParams{
 		Locale:     p.Locale,
 		Search:     p.Query,
-		SetID:      p.SetID,
 		CardType:   p.CardType,
 		Rarity:     p.Rarity,
 		Sort:       p.Sort,

@@ -187,20 +187,12 @@ SELECT jsonb_build_object(
             ) options
         ),
         '[]'::jsonb
-    ),
-    'sets', COALESCE(
-        (
-            SELECT jsonb_agg(data ORDER BY release_date DESC NULLS LAST, name, id)
-            FROM catalog_set_details
-            WHERE locale = $1::text
-        ),
-        '[]'::jsonb
     )
 )::jsonb AS filters
 `
 
 // Derives localized filter options from the stored catalog.
-// Returns empty arrays when no options exist and orders sets newest first.
+// Returns empty arrays when no options exist.
 func (q *Queries) GetCatalogFilters(ctx context.Context, locale string) ([]byte, error) {
 	row := q.db.QueryRow(ctx, getCatalogFilters, locale)
 	var filters []byte
@@ -378,38 +370,37 @@ SELECT card::jsonb
 FROM catalog_card_details
 WHERE locale = $1::text
   AND (
-      $2::text = ''
-      OR strpos(lower(name), lower($2::text)) > 0
-      OR strpos(lower(set_name), lower($2::text)) > 0
-      OR tcgdex_id = $2::text
+      tcgdex_id = $2::text
       OR local_id = $2::text
+      OR NOT EXISTS (
+          SELECT 1
+          FROM regexp_split_to_table(lower($2::text), '[[:space:]]+') AS terms(term)
+          WHERE term <> ''
+            AND strpos(lower(name), term) = 0
+            AND strpos(lower(set_name), term) = 0
+      )
   )
   AND (
       $3::text = ''
-      OR set_tcgdex_id = $3::text
+      OR types @> ARRAY[$3::text]
   )
   AND (
       $4::text = ''
-      OR types @> ARRAY[$4::text]
-  )
-  AND (
-      $5::text = ''
-      OR rarity = $5::text
+      OR rarity = $4::text
   )
 ORDER BY
-    CASE WHEN $6::text = 'newest' THEN release_date END DESC NULLS LAST,
-    CASE WHEN $6::text = 'price_asc' THEN trend END ASC NULLS LAST,
-    CASE WHEN $6::text = 'price_desc' THEN trend END DESC NULLS LAST,
+    CASE WHEN $5::text = 'newest' THEN release_date END DESC NULLS LAST,
+    CASE WHEN $5::text = 'price_asc' THEN trend END ASC NULLS LAST,
+    CASE WHEN $5::text = 'price_desc' THEN trend END DESC NULLS LAST,
     lower(name),
     id
-LIMIT $8::integer
-OFFSET $7::integer
+LIMIT $7::integer
+OFFSET $6::integer
 `
 
 type SearchCatalogCardsParams struct {
 	Locale     string
 	Search     string
-	SetID      string
 	CardType   string
 	Rarity     string
 	Sort       string
@@ -417,8 +408,8 @@ type SearchCatalogCardsParams struct {
 	PageLimit  int32
 }
 
-// Searches localized card and set names by substring, or matches card IDs
-// and collector numbers exactly. Empty filter values disable those filters.
+// Matches every search term against the localized card name or set name.
+// Full card IDs and collector numbers also match exactly.
 //
 // Supports release-date and price sorting, with missing values last.
 // The name and UUID provide a deterministic order for pagination.
@@ -426,7 +417,6 @@ func (q *Queries) SearchCatalogCards(ctx context.Context, arg SearchCatalogCards
 	rows, err := q.db.Query(ctx, searchCatalogCards,
 		arg.Locale,
 		arg.Search,
-		arg.SetID,
 		arg.CardType,
 		arg.Rarity,
 		arg.Sort,

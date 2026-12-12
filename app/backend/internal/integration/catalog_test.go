@@ -3,6 +3,7 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 	"testing"
 	"time"
 
@@ -107,8 +108,7 @@ func TestCatalogPersistence(t *testing.T) {
 		t.Fatalf("unexpected latest pricing: %v", price)
 	}
 	filters, err := s.GetFilters(ctx, "de")
-	if err != nil || len(filters.Types) != 1 || filters.Types[0] != "Colorless" ||
-		len(filters.Sets) != 1 {
+	if err != nil || len(filters.Types) != 1 || filters.Types[0] != "Colorless" {
 		t.Fatalf("filters=%v err=%v", filters, err)
 	}
 	holo := json.RawMessage(
@@ -227,20 +227,72 @@ func TestCatalogHTTP(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
+	for _, payload := range []json.RawMessage{
+		json.RawMessage(`{"id":"sv03.5","name":"151","serie":{"id":"base"}}`),
+		json.RawMessage(`{"id":"sv10","name":"Wachsendes Chaos","serie":{"id":"base"}}`),
+	} {
+		if err := s.UpsertSet(f.ctx, "de", payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, payload := range []json.RawMessage{
+		json.RawMessage(`{"id":"sv03.5-025","localId":"025","name":"Pikachu","category":"Pokemon","set":{"id":"sv03.5"}}`),
+		json.RawMessage(`{"id":"sv10-001","localId":"001","name":"Algitt","category":"Pokemon","set":{"id":"sv10"}}`),
+	} {
+		if err := s.UpsertCard(f.ctx, "de", payload); err != nil {
+			t.Fatal(err)
+		}
+	}
 	f.http("GET", "/v1/catalog/cards?q=pikachu", nil, "", 401)
 	_, auth := f.signIn(testEmail)
 	cards := decode[[]service.Card](
 		t,
 		f.http("GET", "/v1/catalog/cards?q=pikachu", nil, auth.AccessToken, 200),
 	)
-	if len(cards) != 1 || cards[0].Data.Name != "Pikachu" {
+	if len(cards) != 2 || cards[0].Data.Name != "Pikachu" || cards[1].Data.Name != "Pikachu" {
 		t.Fatalf("unexpected search results: %v", cards)
+	}
+	for _, tc := range []struct {
+		query string
+		setID string
+	}{
+		{query: "Wachsendes Chaos", setID: "sv10"},
+		{query: "Algitt Wachsendes Chaos", setID: "sv10"},
+		{query: "Wachsendes Chaos Algitt", setID: "sv10"},
+		{query: "  ALGITT  wachsendes chaos ", setID: "sv10"},
+		{query: "Pikachu 151", setID: "sv03.5"},
+		{query: "58", setID: "base1"},
+		{query: "base1-58", setID: "base1"},
+		{query: "Algitt 151"},
+	} {
+		path := "/v1/catalog/cards?q=" + url.QueryEscape(tc.query)
+		results := decode[[]service.Card](t, f.http("GET", path, nil, auth.AccessToken, 200))
+		if tc.setID == "" {
+			if len(results) != 0 {
+				t.Errorf("search %q: expected no matches, got %v", tc.query, results)
+			}
+			continue
+		}
+		if len(results) != 1 || results[0].Data.Set.ID != tc.setID {
+			t.Errorf(
+				"search %q: expected one match from set %s, got %v",
+				tc.query,
+				tc.setID,
+				results,
+			)
+		}
 	}
 	path := "/v1/catalog/cards/" + cards[0].ID.String()
 	f.http("GET", path, nil, auth.AccessToken, 200)
 	f.http("GET", path+"/prices", nil, auth.AccessToken, 200)
 	f.http("GET", "/v1/catalog/filters?locale=de", nil, "", 401)
-	f.http("GET", "/v1/catalog/filters?locale=de", nil, auth.AccessToken, 200)
+	filters := decode[map[string]json.RawMessage](
+		t,
+		f.http("GET", "/v1/catalog/filters?locale=de", nil, auth.AccessToken, 200),
+	)
+	if _, exists := filters["sets"]; exists {
+		t.Fatalf("unexpected set filter options: %v", filters)
+	}
 	set := cards[0].Data.Set
 	f.http("GET", "/v1/catalog/sets/"+set.UUID+"/logo", nil, "", 404)
 	f.http("GET", path+"/image/low", nil, "", 404)

@@ -69,7 +69,7 @@ func TestCatalogOpenAPITypes(t *testing.T) {
 		"CardPricing":     {"cardmarket"},
 		"CardmarketPrice": {"trend", "avg30", "isHolo", "updated"},
 		"PriceSnapshot":   {"provider", "currency", "pricing", "fetchedAt", "sourceUpdatedAt"},
-		"Filters":         {"types", "rarities", "sets"},
+		"Filters":         {"types", "rarities"},
 	} {
 		schema, ok := spec.Components.Schemas[name]
 		if !ok {

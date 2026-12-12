@@ -16,7 +16,6 @@ type searchInput struct {
 	Q        string `query:"q" maxLength:"120"`
 	Locale   string `query:"locale" default:"de" maxLength:"20"`
 	Limit    int32  `query:"limit" default:"30" minimum:"1" maximum:"100"`
-	SetID    string `query:"setId" maxLength:"80"`
 	CardType string `query:"type" maxLength:"80"`
 	Rarity   string `query:"rarity" maxLength:"120"`
 	Sort     string `query:"sort" default:"name" enum:"name,newest,price_asc,price_desc"`
@@ -52,18 +51,28 @@ func cardOutput(c service.Card) cardResponse {
 	return result
 }
 
+func setOutput(set service.CatalogSet) service.CatalogSet {
+	if set.Logo != nil && *set.Logo != "" && set.UUID != "" {
+		url := "/v1/catalog/sets/" + set.UUID + "/logo"
+		set.Logo = &url
+	} else {
+		set.Logo = nil
+	}
+	return set
+}
+
 func registerCards(h huma.API, svc *service.Service, logger *zap.Logger) {
 	huma.Register(h, middleware.RequireAuth(huma.Operation{
 		OperationID: "search-catalog",
 		Method:      http.MethodGet,
 		Path:        "/v1/catalog/cards",
-		Summary:     "Search the local card catalog",
+		Summary:     "Search cards by card name, set name, or card number",
 		Tags:        []string{"Catalog"},
 	}), func(ctx context.Context, in *searchInput) (*searchOutput, error) {
 		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 		defer cancel()
 		cards, err := svc.SearchCards(ctx, service.SearchParams{
-			Locale: in.Locale, Query: in.Q, SetID: in.SetID, CardType: in.CardType,
+			Locale: in.Locale, Query: in.Q, CardType: in.CardType,
 			Rarity: in.Rarity, Sort: in.Sort, Limit: in.Limit, Offset: in.Offset,
 		})
 		if err != nil {

@@ -209,8 +209,8 @@ FROM catalog_card_details
 WHERE id = sqlc.arg(id)::uuid;
 
 -- name: SearchCatalogCards :many
--- Searches localized card and set names by substring, or matches card IDs
--- and collector numbers exactly. Empty filter values disable those filters.
+-- Matches every search term against the localized card name or set name.
+-- Full card IDs and collector numbers also match exactly.
 --
 -- Supports release-date and price sorting, with missing values last.
 -- The name and UUID provide a deterministic order for pagination.
@@ -218,15 +218,15 @@ SELECT card::jsonb
 FROM catalog_card_details
 WHERE locale = sqlc.arg(locale)::text
   AND (
-      sqlc.arg(search)::text = ''
-      OR strpos(lower(name), lower(sqlc.arg(search)::text)) > 0
-      OR strpos(lower(set_name), lower(sqlc.arg(search)::text)) > 0
-      OR tcgdex_id = sqlc.arg(search)::text
+      tcgdex_id = sqlc.arg(search)::text
       OR local_id = sqlc.arg(search)::text
-  )
-  AND (
-      sqlc.arg(set_id)::text = ''
-      OR set_tcgdex_id = sqlc.arg(set_id)::text
+      OR NOT EXISTS (
+          SELECT 1
+          FROM regexp_split_to_table(lower(sqlc.arg(search)::text), '[[:space:]]+') AS terms(term)
+          WHERE term <> ''
+            AND strpos(lower(name), term) = 0
+            AND strpos(lower(set_name), term) = 0
+      )
   )
   AND (
       sqlc.arg(card_type)::text = ''
@@ -247,7 +247,7 @@ OFFSET sqlc.arg(page_offset)::integer;
 
 -- name: GetCatalogFilters :one
 -- Derives localized filter options from the stored catalog.
--- Returns empty arrays when no options exist and orders sets newest first.
+-- Returns empty arrays when no options exist.
 SELECT jsonb_build_object(
     'types', COALESCE(
         (
@@ -271,14 +271,6 @@ SELECT jsonb_build_object(
                   AND is_active
                   AND rarity IS NOT NULL
             ) options
-        ),
-        '[]'::jsonb
-    ),
-    'sets', COALESCE(
-        (
-            SELECT jsonb_agg(data ORDER BY release_date DESC NULLS LAST, name, id)
-            FROM catalog_set_details
-            WHERE locale = sqlc.arg(locale)::text
         ),
         '[]'::jsonb
     )

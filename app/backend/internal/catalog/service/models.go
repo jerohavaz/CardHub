@@ -122,12 +122,11 @@ type Document struct {
 }
 
 type SearchParams struct {
-	Locale, Query, SetID, CardType, Rarity, Sort string
-	Limit, Offset                                int32
+	Locale, Query, CardType, Rarity, Sort string
+	Limit, Offset                         int32
 }
 
 type Filters struct {
-	Types    []string     `json:"types"`
-	Rarities []string     `json:"rarities"`
-	Sets     []CatalogSet `json:"sets"`
+	Types    []string `json:"types"`
+	Rarities []string `json:"rarities"`
 }
