@@ -144,21 +144,6 @@ class AuthViewModelTest {
     }
 
     @Test
-    fun codeExpiresAfterExpiresIn() = runTest(dispatcher) {
-        val vm = AuthViewModel(fake())
-        settle()
-        signInUntilCode(vm)
-        assertFalse(vm.state.codeExpired)
-
-        advanceTimeBy(FakeAuthService.ExpiresIn.inWholeMilliseconds)
-        runCurrent()
-        vm.onCodeChange(FakeAuthService.Code)
-        assertTrue(vm.state.codeExpired)
-        assertFalse(vm.state.canSubmitCode)
-        assertEquals(AuthStep.Code, vm.state.step)
-    }
-
-    @Test
     fun returningUserSkipsUsername() = runTest(dispatcher) {
         val vm = AuthViewModel(fake())
         settle()

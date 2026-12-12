@@ -51,11 +51,9 @@
     <!-- Anmeldung: Fehler -->
     <string name="auth_error_invalid_email">Bitte gib eine gültige E-Mail-Adresse ein.</string>
     <string name="auth_error_wrong_code">Der Code ist falsch oder abgelaufen.</string>
-    <string name="auth_error_code_expired">Der Code ist abgelaufen. Fordere einen neuen an.</string>
     <string name="auth_error_too_many_requests">Zu viele Anfragen. Bitte warte kurz und versuch es dann noch einmal.</string>
     <string name="auth_error_username_taken">Dieser Benutzername ist schon vergeben.</string>
     <string name="auth_error_invalid_username">Der Benutzername erfüllt die Regeln nicht.</string>
-    <string name="auth_error_session_expired">Deine Sitzung ist abgelaufen. Bitte melde dich noch einmal an.</string>
     <string name="auth_error_network">Keine Verbindung zum Server. Prüfe deine Internetverbindung.</string>
     <string name="auth_error_unknown">Etwas ist schiefgelaufen. Bitte versuch es noch einmal.</string>
 

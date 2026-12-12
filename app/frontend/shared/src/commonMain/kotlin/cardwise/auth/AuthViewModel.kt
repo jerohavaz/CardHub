@@ -22,12 +22,10 @@ data class AuthUiState(
     val error: AuthError? = null,
     /** Seconds until "resend code" is possible again. */
     val resendSeconds: Int = 0,
-    /** The current code is older than `expires_in`; a new one has to be requested. */
-    val codeExpired: Boolean = false,
     val signedInAs: String? = null,
 ) {
     val canSubmitEmail get() = !isBusy && isValidEmail(email)
-    val canSubmitCode get() = !isBusy && !codeExpired && code.length == CodeLength
+    val canSubmitCode get() = !isBusy && code.length == CodeLength
     val canResendCode get() = !isBusy && resendSeconds == 0
     val canSubmitUsername get() = !isBusy && isValidUsername(username)
 }
@@ -43,7 +41,6 @@ class AuthViewModel(private val service: AuthService) : ViewModel() {
 
     private var challengeId: String? = null
     private var countdown: Job? = null
-    private var expiry: Job? = null
 
     init {
         viewModelScope.launch {
@@ -126,7 +123,6 @@ class AuthViewModel(private val service: AuthService) : ViewModel() {
                 // The local tokens are cleared anyway.
             }
             countdown?.cancel()
-            expiry?.cancel()
             challengeId = null
             state = AuthUiState(step = AuthStep.Email)
         }
@@ -136,12 +132,6 @@ class AuthViewModel(private val service: AuthService) : ViewModel() {
         val challenge = service.requestCode(state.email.trim())
         challengeId = challenge.challengeId
         startCountdown(challenge.resendAfterSeconds)
-        expiry?.cancel()
-        state = state.copy(codeExpired = false)
-        expiry = viewModelScope.launch {
-            delay(challenge.expiresInSeconds * 1_000L)
-            state = state.copy(codeExpired = true)
-        }
     }
 
     private fun routeTo(user: AuthUser?) {
@@ -172,13 +162,7 @@ class AuthViewModel(private val service: AuthService) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val error = e.toAuthError()
-                state = if (error == AuthError.SessionExpired) {
-                    // Signed out in the meantime: start again with the email address.
-                    AuthUiState(step = AuthStep.Email, email = state.email, error = error)
-                } else {
-                    state.copy(error = error)
-                }
+                state = state.copy(error = e.toAuthError())
             } finally {
                 state = state.copy(isBusy = false)
             }

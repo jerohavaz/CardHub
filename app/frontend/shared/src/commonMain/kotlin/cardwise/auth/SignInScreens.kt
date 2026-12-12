@@ -95,10 +95,10 @@ fun CodeScreen(
         label = stringResource(Res.string.auth_code_label),
         placeholder = stringResource(Res.string.auth_code_placeholder),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        isError = state.error == AuthError.WrongCode || state.codeExpired,
+        isError = state.error == AuthError.WrongCode,
         onDone = onSubmit,
     )
-    ErrorText(if (state.codeExpired) AuthError.CodeExpired else state.error)
+    ErrorText(state.error)
     SubmitButton(Res.string.auth_code_submit, busy = state.isBusy, enabled = state.canSubmitCode, onClick = onSubmit)
     CardwiseButton(
         text = if (state.resendSeconds > 0) {
@@ -203,11 +203,9 @@ private val AuthError.message: StringResource
     get() = when (this) {
         AuthError.InvalidEmail -> Res.string.auth_error_invalid_email
         AuthError.WrongCode -> Res.string.auth_error_wrong_code
-        AuthError.CodeExpired -> Res.string.auth_error_code_expired
         AuthError.TooManyRequests -> Res.string.auth_error_too_many_requests
         AuthError.UsernameTaken -> Res.string.auth_error_username_taken
         AuthError.InvalidUsername -> Res.string.auth_error_invalid_username
-        AuthError.SessionExpired -> Res.string.auth_error_session_expired
         AuthError.Network -> Res.string.auth_error_network
         AuthError.Unknown -> Res.string.auth_error_unknown
     }

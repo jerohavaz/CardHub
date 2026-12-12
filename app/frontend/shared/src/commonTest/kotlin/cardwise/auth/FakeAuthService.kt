@@ -7,7 +7,7 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /**
- * In-memory stand-in for the backend, used by previews and tests.
+ * In-memory stand-in for the backend, used by the view model tests.
  *
  * - The code is always [Code].
  * - Usernames in [TakenUsernames] are already taken.
@@ -31,11 +31,7 @@ class FakeAuthService(
         if (last != null && last.elapsedNow() < ResendAfter) throw AuthException(AuthError.TooManyRequests)
         lastCodeSent[address] = timeSource.markNow()
         pendingEmail = address
-        return CodeChallenge(
-            challengeId = "fake-$address",
-            resendAfterSeconds = ResendAfter.inWholeSeconds.toInt(),
-            expiresInSeconds = ExpiresIn.inWholeSeconds.toInt(),
-        )
+        return CodeChallenge("fake-$address", ResendAfter.inWholeSeconds.toInt())
     }
 
     override suspend fun verify(challengeId: String, code: String): Boolean {
@@ -71,7 +67,6 @@ class FakeAuthService(
         const val Code = "123456"
         val TakenUsernames = setOf("taken", "admin", "cardwise")
         val ResendAfter = 60.seconds
-        val ExpiresIn = 600.seconds
         private val Latency = 600.milliseconds
     }
 }

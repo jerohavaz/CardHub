@@ -4,7 +4,6 @@ package cardwise.auth
  * What the sign-in flow needs from the backend.
  *
  * [ApiAuthService] talks to the real backend and maps the HTTP status codes to [AuthError].
- * [FakeAuthService] is an in-memory stand-in for previews and tests.
  */
 interface AuthService {
     /** Sends a 6-digit code to [email]. */
@@ -30,8 +29,6 @@ data class CodeChallenge(
     val challengeId: String,
     /** Seconds until a new code can be requested (`resend_after`). */
     val resendAfterSeconds: Int,
-    /** Seconds until the code expires (`expires_in`). */
-    val expiresInSeconds: Int,
 )
 
 data class AuthUser(
@@ -44,11 +41,8 @@ data class AuthUser(
 enum class AuthError {
     InvalidEmail,
 
-    /** 401 on verify. The backend also answers too many attempts with 401, so both end up here. */
+    /** 401 on verify: wrong code, expired code or too many attempts. */
     WrongCode,
-
-    /** The code is older than `expires_in`; checked in the app, not by the backend. */
-    CodeExpired,
 
     /** 429 – a code was requested too recently. */
     TooManyRequests,
@@ -58,9 +52,6 @@ enum class AuthError {
 
     /** 422 on username. */
     InvalidUsername,
-
-    /** 401 outside of verify: the session has ended, the user has to sign in again. */
-    SessionExpired,
     Network,
     Unknown,
 }
