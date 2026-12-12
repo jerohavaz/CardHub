@@ -65,6 +65,29 @@ func runServe(ctx context.Context) error {
 		return fmt.Errorf("initialize identity: %w", err)
 	}
 
+	catalogCfg, err := config.LoadCatalog()
+	if err != nil {
+		return err
+	}
+	catalog := newCatalog(pool, catalogCfg, logger)
+	syncCtx, stopSync := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if catalogCfg.SyncEnabled {
+			catalog.Run(syncCtx, catalogCfg.Locales, catalogCfg.Daily, catalogCfg.RetryInterval)
+		}
+	}()
+	defer func() {
+		stopSync()
+		<-done
+	}()
+
 	example := exampleservice.New(db.New(pool))
-	return api.Serve(ctx, cfg.HTTPAddr, api.Router(example, identity, verifier, logger), logger)
+	return api.Serve(
+		ctx,
+		cfg.HTTPAddr,
+		api.Router(example, identity, verifier, logger, catalog, cfg.DocsEnabled),
+		logger,
+	)
 }
